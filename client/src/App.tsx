@@ -7,35 +7,19 @@ import {
   Menu,
   Sparkles,
   User,
+  MessageSquare,
+  Pencil,
+  Trash2,
 } from "lucide-react";
 
-type Message = {
-  id: number;
-  role: "user" | "assistant";
-  content: string;
-};
+import { useConversations } from "./hooks/useConversations";
+import type { Message } from "./types/chat";
 
 function getDemoResponse(message: string): string {
   const text = message.toLowerCase();
 
   if (/hello|hi|hey|namaste/.test(text)) {
     return "Hello! 👋 Welcome to Nexus AI. I'm your personal AI assistant. How can I help you today?";
-  }
-
-  if (text.includes("react") || text.includes("hooks")) {
-    return "React Hooks are functions that let you use React features inside functional components.\n\nSome important hooks:\n\n1. useState - Manages component state.\n2. useEffect - Handles side effects.\n3. useContext - Shares data between components.\n4. useRef - Stores values without triggering re-renders.\n5. useMemo - Memoizes calculated values.\n\nThese hooks help you build reusable and interactive React applications.";
-  }
-
-  if (text.includes("project") || text.includes("ideas")) {
-    return "Here are 5 project ideas for your development journey:\n\n1. AI Chat Application - React, Node.js and AI APIs.\n2. Task Management App - MERN Stack and Socket.io.\n3. Expense Tracker - React and MongoDB.\n4. E-commerce Platform - Next.js and TypeScript.\n5. Developer Portfolio - React and Tailwind CSS.\n\nStart with a project that solves a real problem!";
-  }
-
-  if (
-    text.includes("code") ||
-    text.includes("programming") ||
-    text.includes("developer")
-  ) {
-    return "I'd be happy to help with coding! 💻\n\nYou can ask me about:\n\n- JavaScript and TypeScript\n- React and Next.js\n- Node.js and Express\n- MongoDB and APIs\n- HTML and CSS\n\nNote: These are currently demo responses. Real AI-powered coding assistance will be connected later.";
   }
 
   if (
@@ -54,6 +38,22 @@ function getDemoResponse(message: string): string {
     return "I'm Nexus AI, your personal AI assistant. I'm currently running in demo mode while we build the application. Real AI integration with OpenAI or Gemini will come later.";
   }
 
+  if (text.includes("react") || text.includes("hooks")) {
+    return "React Hooks are functions that let you use React features inside functional components.\n\nSome important hooks:\n\n1. useState - Manages component state.\n2. useEffect - Handles side effects.\n3. useContext - Shares data between components.\n4. useRef - Stores values without triggering re-renders.\n5. useMemo - Memoizes calculated values.\n\nThese hooks help you build reusable and interactive React applications.";
+  }
+
+  if (text.includes("project") || text.includes("ideas")) {
+    return "Here are 5 project ideas for your development journey:\n\n1. AI Chat Application - React, Node.js and AI APIs.\n2. Task Management App - MERN Stack and Socket.io.\n3. Expense Tracker - React and MongoDB.\n4. E-commerce Platform - Next.js and TypeScript.\n5. Developer Portfolio - React and Tailwind CSS.\n\nStart with a project that solves a real problem!";
+  }
+
+  if (
+    text.includes("code") ||
+    text.includes("programming") ||
+    text.includes("developer")
+  ) {
+    return "I'd be happy to help with coding! 💻\n\nYou can ask me about:\n\n- JavaScript and TypeScript\n- React and Next.js\n- Node.js and Express\n- MongoDB and APIs\n- HTML and CSS\n\nNote: These are currently demo responses. Real AI-powered coding assistance will be connected later.";
+  }
+
   if (text.includes("thank")) {
     return "You're welcome! 😊 Let me know if you need help with anything else.";
   }
@@ -62,11 +62,23 @@ function getDemoResponse(message: string): string {
 }
 
 function App() {
-  const [messages, setMessages] = useState<Message[]>([]);
+  const {
+    conversations,
+    activeConversation,
+    activeConversationId,
+    createNewChat,
+    selectChat,
+    addMessage,
+    renameChat,
+    deleteChat,
+  } = useConversations();
+
   const [input, setInput] = useState("");
   const [isTyping, setIsTyping] = useState(false);
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
+
+  const messages = activeConversation?.messages ?? [];
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({
@@ -77,7 +89,7 @@ function App() {
   const handleSend = () => {
     const trimmedInput = input.trim();
 
-    if (!trimmedInput || isTyping) return;
+    if (!trimmedInput || isTyping || !activeConversation) return;
 
     const userMessage: Message = {
       id: Date.now(),
@@ -85,26 +97,44 @@ function App() {
       content: trimmedInput,
     };
 
-    setMessages((previous) => [...previous, userMessage]);
+    addMessage(userMessage);
     setInput("");
     setIsTyping(true);
 
     window.setTimeout(() => {
       const assistantMessage: Message = {
-        id: Date.now() + 1,
+        id: Date.now(),
         role: "assistant",
         content: getDemoResponse(trimmedInput),
       };
 
-      setMessages((previous) => [...previous, assistantMessage]);
+      addMessage(assistantMessage);
       setIsTyping(false);
     }, 700);
   };
 
   const handleNewChat = () => {
-    setMessages([]);
+    createNewChat();
     setInput("");
     setIsTyping(false);
+  };
+
+  const handleRename = (id: string, currentTitle: string) => {
+    const newTitle = window.prompt("Enter a new chat title:", currentTitle);
+
+    if (newTitle !== null) {
+      renameChat(id, newTitle);
+    }
+  };
+
+  const handleDelete = (id: string) => {
+    const confirmed = window.confirm(
+      "Are you sure you want to delete this conversation?"
+    );
+
+    if (confirmed) {
+      deleteChat(id);
+    }
   };
 
   return (
@@ -121,6 +151,53 @@ function App() {
           <Plus size={18} />
           New Chat
         </button>
+
+        <div className="chat-history">
+          <h3>Recent Chats</h3>
+
+          {conversations.map((conversation) => (
+            <div
+              key={conversation.id}
+              className={`chat-history-item ${
+                conversation.id === activeConversationId ? "active" : ""
+              }`}
+              onClick={() => {
+                selectChat(conversation.id);
+                setInput("");
+              }}
+            >
+              <MessageSquare size={16} />
+
+              <span title={conversation.title}>
+                {conversation.title}
+              </span>
+
+              <div className="chat-actions">
+                <button
+                  aria-label="Rename conversation"
+                  title="Rename"
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    handleRename(conversation.id, conversation.title);
+                  }}
+                >
+                  <Pencil size={14} />
+                </button>
+
+                <button
+                  aria-label="Delete conversation"
+                  title="Delete"
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    handleDelete(conversation.id);
+                  }}
+                >
+                  <Trash2 size={14} />
+                </button>
+              </div>
+            </div>
+          ))}
+        </div>
 
         <div className="sidebar-bottom">
           <p>Personal AI Assistant</p>
@@ -238,4 +315,3 @@ function App() {
 }
 
 export default App;
-
