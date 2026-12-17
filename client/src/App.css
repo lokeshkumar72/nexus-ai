@@ -587,3 +587,257 @@ button {
     height: 25px;
   }
 }
+
+/* Markdown message styling */
+.message-content {
+  padding: 12px 16px;
+  background: #171722;
+  border: 1px solid #292939;
+  border-radius: 12px;
+  color: #e4e4ec;
+  line-height: 1.7;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.message-content > :first-child {
+  margin-top: 0;
+}
+
+.message-content > :last-child {
+  margin-bottom: 0;
+}
+
+.message-content h1,
+.message-content h2,
+.message-content h3 {
+  margin: 18px 0 10px;
+  color: #ffffff;
+}
+
+.message-content p {
+  margin: 10px 0;
+}
+
+.message-content ul,
+.message-content ol {
+  padding-left: 24px;
+  margin: 10px 0;
+}
+
+.message-content li {
+  margin: 5px 0;
+}
+
+.message-content strong {
+  color: #ffffff;
+}
+
+.message-content code {
+  background: #292939;
+  padding: 3px 6px;
+  border-radius: 5px;
+  font-size: 0.9em;
+}
+
+.message-content pre {
+  background: #0d0d16;
+  border: 1px solid #303044;
+  border-radius: 9px;
+  padding: 15px;
+  overflow-x: auto;
+  margin: 12px 0;
+}
+
+.message-content pre code {
+  background: transparent;
+  padding: 0;
+  color: #c4d4ff;
+}
+
+.message-content table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 14px 0;
+  display: block;
+  overflow-x: auto;
+}
+
+.message-content th,
+.message-content td {
+  border: 1px solid #39394d;
+  padding: 9px 12px;
+  text-align: left;
+}
+
+.message-content th {
+  background: #292939;
+  color: #ffffff;
+}
+
+.message-content blockquote {
+  border-left: 3px solid #8b7cf6;
+  padding-left: 12px;
+  margin: 12px 0;
+  color: #b8b8cc;
+}
+
+.message-content a {
+  color: #a99aff;
+}
+
+
+/* Syntax highlighted code block */
+.code-block {
+  margin: 14px 0;
+  border: 1px solid #303044;
+  border-radius: 9px;
+  overflow: hidden;
+}
+
+.code-block-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 9px 13px;
+  background: #222230;
+  color: #b8b8cc;
+  font-size: 12px;
+  text-transform: uppercase;
+}
+
+.copy-code-button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 9px;
+  border: 1px solid #45455a;
+  border-radius: 5px;
+  background: #303044;
+  color: #ffffff;
+  cursor: pointer;
+  font-size: 12px;
+}
+
+.copy-code-button:hover {
+  background: #454563;
+}
+
+.code-block pre {
+  border: none !important;
+}
+
+
+/* Chat history search */
+.chat-search {
+  width: 100%;
+  padding: 10px 12px;
+  margin: 10px 0 14px;
+  border: 1px solid #343448;
+  border-radius: 8px;
+  outline: none;
+  background: #20202e;
+  color: #ffffff;
+  font-size: 13px;
+}
+
+.chat-search:focus {
+  border-color: #8065e8;
+}
+
+.chat-search::placeholder {
+  color: #85859a;
+}
+
+.no-chats {
+  padding: 12px 4px;
+  color: #85859a;
+  font-size: 13px;
+  text-align: center;
+}
+
+/* Export current conversation */
+.export-chat {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  width: 100%;
+  padding: 11px 12px;
+  margin-top: 10px;
+  border: 1px solid #45455a;
+  border-radius: 8px;
+  background: #252536;
+  color: #ffffff;
+  font-size: 13px;
+  cursor: pointer;
+  transition: background 0.2s ease;
+}
+
+.export-chat:hover {
+  background: #35354b;
+}
+
+/* Clear all conversations */
+.clear-all-chats {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  width: 100%;
+  padding: 11px 12px;
+  margin-top: 10px;
+  border: 1px solid #653b45;
+  border-radius: 8px;
+  background: #302027;
+  color: #ff9b9b;
+  font-size: 13px;
+  cursor: pointer;
+  transition: background 0.2s ease;
+}
+
+.clear-all-chats:hover {
+  background: #49303a;
+}
+
+.message-timestamp {
+  display: block;
+  margin-top: 6px;
+  color: #85859a;
+  font-size: 11px;
+  text-align: right;
+}
+
+.typing-indicator {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 12px 16px;
+}
+
+.typing-indicator span {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #8b5cf6;
+  animation: typingBounce 1.2s infinite ease-in-out;
+}
+
+.typing-indicator span:nth-child(2) {
+  animation-delay: 0.2s;
+}
+
+.typing-indicator span:nth-child(3) {
+  animation-delay: 0.4s;
+}
+
+@keyframes typingBounce {
+  0%, 60%, 100% {
+    transform: translateY(0);
+    opacity: 0.4;
+  }
+  30% {
+    transform: translateY(-7px);
+    opacity: 1;
+  }
+}

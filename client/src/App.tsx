@@ -1,4 +1,8 @@
-﻿import "./App.css";
+import "./App.css";
+import ReactMarkdown from "react-markdown";
+import remarkGfm from "remark-gfm";
+import { lazy, Suspense } from "react";
+const CodeBlock = lazy(() => import("./components/CodeBlock"));
 import { useEffect, useRef, useState } from "react";
 import {
   Bot,
@@ -10,6 +14,7 @@ import {
   MessageSquare,
   Pencil,
   Trash2,
+  Download,
 } from "lucide-react";
 
 import { useConversations } from "./hooks/useConversations";
@@ -26,15 +31,20 @@ function App() {
     addMessage,
     renameChat,
     deleteChat,
+    clearAllChats,
   } = useConversations();
 
   const [input, setInput] = useState("");
   const [isTyping, setIsTyping] = useState(false);
   const [error, setError] = useState("");
+  const [chatSearch, setChatSearch] = useState("");
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
   const messages = activeConversation?.messages ?? [];
+  const filteredConversations = conversations.filter((conversation) =>
+    conversation.title.toLowerCase().includes(chatSearch.toLowerCase().trim())
+  );
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({
@@ -52,6 +62,7 @@ function App() {
     const userMessage: Message = {
       id: Date.now(),
       role: "user",
+      timestamp: Date.now(),
       content: trimmedInput,
     };
 
@@ -66,6 +77,7 @@ function App() {
       const assistantMessage: Message = {
         id: Date.now(),
         role: "assistant",
+        timestamp: Date.now(),
         content: aiResponse,
       };
 
@@ -127,6 +139,51 @@ function App() {
     }
   };
 
+  const handleClearAllChats = () => {
+    const confirmed = window.confirm(
+      "Are you sure you want to delete all conversations? This action cannot be undone."
+    );
+
+    if (confirmed) {
+      clearAllChats();
+      setChatSearch("");
+      setInput("");
+      setError("");
+    }
+  };
+
+  const handleExport = () => {
+    if (!activeConversation || activeConversation.messages.length === 0) {
+      window.alert("There are no messages to export.");
+      return;
+    }
+
+    const exportContent = [
+      `# ${activeConversation.title}`,
+      `Exported: ${new Date().toLocaleString()}`,
+      "",
+      ...activeConversation.messages.map(
+        (message) =>
+          `${message.role === "user" ? "You" : "Nexus AI"}:\n${message.content}`
+      ),
+    ].join("\n\n");
+
+    const blob = new Blob([exportContent], {
+      type: "text/plain;charset=utf-8",
+    });
+
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+
+    link.href = url;
+    link.download = `${activeConversation.title.replace(/[<>:"/\\|?*]/g, "-") || "nexus-chat"}.txt`;
+
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+
+    URL.revokeObjectURL(url);
+  };
   return (
     <div className="chat-app">
       <aside className="sidebar">
@@ -142,10 +199,24 @@ function App() {
           New Chat
         </button>
 
+        <button className="export-chat" onClick={handleExport}>
+          <Download size={17} />
+          Export Current Chat
+        </button>
+
+        <button className="clear-all-chats" onClick={handleClearAllChats}>
+          <Trash2 size={17} />
+          Clear All Chats
+        </button>
+
         <div className="chat-history">
           <h3>Recent Chats</h3>
+          <input type="search" className="chat-search" placeholder="Search chats..." value={chatSearch} onChange={(event) => setChatSearch(event.target.value)} />
 
-          {conversations.map((conversation) => (
+          {filteredConversations.length === 0 ? (
+            <p className="no-chats">No chats found.</p>
+          ) : (
+            filteredConversations.map((conversation) => (
             <div
               key={conversation.id}
               className={`chat-history-item ${
@@ -187,7 +258,8 @@ function App() {
                 </button>
               </div>
             </div>
-          ))}
+            ))
+          )}
         </div>
 
         <div className="sidebar-bottom">
@@ -253,7 +325,8 @@ function App() {
                     )}
                   </div>
 
-                  <p>{message.content}</p>
+                  <div className="message-content"><ReactMarkdown remarkPlugins={[remarkGfm]} components={{ code({ className, children }) { const match = /language-(\w+)/.exec(className || ""); return match ? <Suspense fallback={<div className="code-loading">Loading code...</div>}><CodeBlock code={String(children).replace(/\n$/, "")} language={match[1]} /></Suspense> : <code className={className}>{children}</code>; } }}>{message.content}</ReactMarkdown></div>
+                  <span className="message-timestamp">{new Date(message.timestamp ?? message.id).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</span>
                 </div>
               ))}
 
@@ -262,7 +335,7 @@ function App() {
                   <div className="message-avatar">
                     <Bot size={19} />
                   </div>
-                  <p>Nexus AI is thinking...</p>
+                  <div className="typing-indicator"><span></span><span></span><span></span></div>
                 </div>
               )}
 
@@ -312,3 +385,29 @@ function App() {
 }
 
 export default App;
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

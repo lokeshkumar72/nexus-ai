@@ -1,7 +1,9 @@
-﻿const apiKey = process.env.GEMINI_API_KEY;
+const apiKey = process.env.GEMINI_API_KEY;
 
 if (!apiKey) {
-  throw new Error("GEMINI_API_KEY is missing from server environment variables.");
+  throw new Error(
+    "GEMINI_API_KEY is missing from server environment variables.",
+  );
 }
 
 const SYSTEM_INSTRUCTION = `
@@ -20,7 +22,10 @@ BEHAVIOR:
 `;
 
 export async function generateGeminiResponse(message: string): Promise<string> {
-  const normalizedMessage = message.trim().toLowerCase().replace(/[?!.,]+$/g, "");
+  const normalizedMessage = message
+    .trim()
+    .toLowerCase()
+    .replace(/[?!.,]+$/g, "");
 
   const creatorQuestions = [
     "who built you",
@@ -33,7 +38,7 @@ export async function generateGeminiResponse(message: string): Promise<string> {
   ];
 
   if (creatorQuestions.includes(normalizedMessage)) {
-    return "I was designed and developed by Lokesh Kumar Singh, a Full Stack Developer. 🚀";
+    return "I was designed and developed by Lokesh Kumar Singh, a Full Stack Developer. ??";
   }
 
   const identityQuestions = [
@@ -45,40 +50,54 @@ export async function generateGeminiResponse(message: string): Promise<string> {
   ];
 
   if (identityQuestions.includes(normalizedMessage)) {
-    return "I'm Nexus AI, your personal AI assistant, powered by Google Gemini. I was designed and developed by Lokesh Kumar Singh, a Full Stack Developer. 🚀";
+    return "I'm Nexus AI, your personal AI assistant, powered by Google Gemini. I was designed and developed by Lokesh Kumar Singh, a Full Stack Developer. ??";
   }
 
-  const { GoogleGenAI } = await import("@google/genai");
-
-  const ai = new GoogleGenAI({ apiKey });
-
-  const config = {
-    systemInstruction: SYSTEM_INSTRUCTION,
-  };
-
   try {
+    const { GoogleGenAI } = await import("@google/genai");
+
+    const ai = new GoogleGenAI({
+      apiKey,
+      httpOptions: {
+        timeout: 30000,
+        retryOptions: {
+          attempts: 3,
+          initialDelay: 1,
+          maxDelay: 3,
+          expBase: 2,
+          jitter: 0.2,
+        },
+      },
+    });
+
     const response = await ai.models.generateContent({
-      model: "gemini-3.8-flash",
+      model: "gemini-3.5-flash-lite",
       contents: message,
-      config,
+      config: {
+        systemInstruction: SYSTEM_INSTRUCTION,
+      },
     });
 
     return response.text || "I couldn't generate a response. Please try again.";
   } catch (error) {
+    console.error("Gemini API error:", error);
+
     const status = (error as { status?: number }).status;
 
-    if (status !== 503) {
-      throw error;
+    if (status === 503) {
+      return "Gemini is currently experiencing high demand. Please try again shortly.";
     }
 
-    console.warn("Gemini 3.8 Flash is overloaded. Trying Flash-Lite fallback.");
+    if (status === 429) {
+      return "Gemini API usage limit reached. Please try again later.";
+    }
 
-    const fallbackResponse = await ai.models.generateContent({
-      model: "gemini-3.5-flash-lite",
-      contents: message,
-      config,
-    });
+    if ((error as { name?: string }).name === "AbortError") {
+      return "Gemini took too long to respond. Please try again.";
+    }
 
-    return fallbackResponse.text || "I couldn't generate a response. Please try again.";
+    throw error;
   }
 }
+
+

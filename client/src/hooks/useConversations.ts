@@ -1,7 +1,7 @@
-﻿import { useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import type { Conversation, Message } from "../types/chat";
 import { createConversation, generateChatTitle } from "../utils/chat";
-import { loadConversations, saveConversations } from "../utils/storage";
+import { loadConversations, saveConversations, loadActiveChatId, saveActiveChatId } from "../utils/storage";
 
 export function useConversations() {
   const [conversations, setConversations] = useState<Conversation[]>(() => {
@@ -15,7 +15,13 @@ export function useConversations() {
   const [activeConversationId, setActiveConversationId] = useState<string>(
     () => {
       const savedConversations = loadConversations();
-      return savedConversations[0]?.id ?? "";
+      const savedActiveChatId = loadActiveChatId();
+
+      return savedConversations.some(
+        (conversation) => conversation.id === savedActiveChatId
+      )
+        ? savedActiveChatId
+        : savedConversations[0]?.id ?? "";
     }
   );
 
@@ -28,6 +34,12 @@ export function useConversations() {
       setActiveConversationId(conversations[0].id);
     }
   }, [activeConversationId, conversations]);
+
+  useEffect(() => {
+    if (activeConversationId) {
+      saveActiveChatId(activeConversationId);
+    }
+  }, [activeConversationId]);
 
   const activeConversation =
     conversations.find(
@@ -103,6 +115,13 @@ export function useConversations() {
     }
   };
 
+  const clearAllChats = () => {
+    const newConversation = createConversation();
+
+    setConversations([newConversation]);
+    setActiveConversationId(newConversation.id);
+  };
+
   return {
     conversations,
     activeConversation,
@@ -112,6 +131,12 @@ export function useConversations() {
     addMessage,
     renameChat,
     deleteChat,
+    clearAllChats,
   };
 }
+
+
+
+
+
 

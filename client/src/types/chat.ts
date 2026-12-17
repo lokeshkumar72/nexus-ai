@@ -1,7 +1,8 @@
-﻿export type Message = {
+export type Message = {
   id: number;
   role: "user" | "assistant";
   content: string;
+  timestamp?: number;
 };
 
 export type Conversation = {
@@ -11,3 +12,4 @@ export type Conversation = {
   updatedAt: number;
   messages: Message[];
 };
+

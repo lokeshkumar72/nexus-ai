@@ -30,3 +30,13 @@ export function saveConversations(conversations: Conversation[]): void {
     console.error("Failed to save conversations:", error);
   }
 }
+
+const ACTIVE_CHAT_KEY = "nexus-ai-active-chat";
+
+export function loadActiveChatId(): string {
+  return localStorage.getItem(ACTIVE_CHAT_KEY) ?? "";
+}
+
+export function saveActiveChatId(id: string): void {
+  localStorage.setItem(ACTIVE_CHAT_KEY, id);
+}
