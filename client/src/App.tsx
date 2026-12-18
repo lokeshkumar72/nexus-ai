@@ -13,8 +13,14 @@ import {
   User,
   MessageSquare,
   Pencil,
+  Pin,
+  Archive,
   Trash2,
   Download,
+  Copy,
+  RefreshCw,
+  ThumbsUp,
+  ThumbsDown,
 } from "lucide-react";
 
 import { useConversations } from "./hooks/useConversations";
@@ -29,7 +35,11 @@ function App() {
     createNewChat,
     selectChat,
     addMessage,
+    updateMessage,
+    deleteMessage,
     renameChat,
+    togglePinChat,
+    toggleArchiveChat,
     deleteChat,
     clearAllChats,
   } = useConversations();
@@ -38,13 +48,19 @@ function App() {
   const [isTyping, setIsTyping] = useState(false);
   const [error, setError] = useState("");
   const [chatSearch, setChatSearch] = useState("");
+  const [showArchived, setShowArchived] = useState(false);
+  const [editingMessageId, setEditingMessageId] = useState<number | null>(null);
+  const [editedContent, setEditedContent] = useState("");
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
   const messages = activeConversation?.messages ?? [];
-  const filteredConversations = conversations.filter((conversation) =>
-    conversation.title.toLowerCase().includes(chatSearch.toLowerCase().trim())
-  );
+  const filteredConversations = conversations
+    .filter((conversation) => Boolean(conversation.archived) === showArchived)
+    .filter((conversation) =>
+      conversation.title.toLowerCase().includes(chatSearch.toLowerCase().trim())
+    )
+    .sort((a, b) => Number(Boolean(b.pinned)) - Number(Boolean(a.pinned)));
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({
@@ -115,6 +131,153 @@ function App() {
     }
   };
 
+  const handleCopyMessage = async (message: string) => {
+    try {
+      await navigator.clipboard.writeText(message);
+      window.alert("Message copied to clipboard!");
+    } catch {
+      window.alert("Unable to copy message. Please try again.");
+    }
+  };
+
+  const handleRegenerate = async (messageId: number) => {
+    if (!activeConversation || isTyping) return;
+
+    const messages = activeConversation.messages;
+    const messageIndex = messages.findIndex(
+      (message) => message.id === messageId
+    );
+
+    if (messageIndex === -1) return;
+
+    const previousUserMessage = messages
+      .slice(0, messageIndex)
+      .reverse()
+      .find((message) => message.role === "user");
+
+    if (!previousUserMessage) return;
+
+    const conversationId = activeConversation.id;
+    const originalMessage = messages[messageIndex];
+
+    setIsTyping(true);
+    setError("");
+
+    try {
+      const aiResponse = await sendChatMessage(previousUserMessage.content);
+
+      updateMessage(conversationId, messageId, {
+        ...originalMessage,
+        content: aiResponse,
+        timestamp: Date.now(),
+      });
+    } catch (error) {
+      setError(
+        error instanceof Error
+          ? error.message
+          : "Unable to regenerate response. Please try again."
+      );
+    } finally {
+      setIsTyping(false);
+    }
+  };
+
+  const handleEditMessage = (message: Message) => {
+    setEditingMessageId(message.id);
+    setEditedContent(message.content);
+  };
+
+  const handleCancelEdit = () => {
+    setEditingMessageId(null);
+    setEditedContent("");
+  };
+
+  const handleSaveEdit = async (messageId: number) => {
+    if (!activeConversation || !editedContent.trim() || isTyping) return;
+
+    const conversationId = activeConversation.id;
+    const messages = activeConversation.messages;
+    const messageIndex = messages.findIndex(
+      (item) => item.id === messageId
+    );
+
+    if (messageIndex === -1) return;
+
+    const message = messages[messageIndex];
+    const nextMessage = messages[messageIndex + 1];
+    const trimmedContent = editedContent.trim();
+
+    setIsTyping(true);
+    setError("");
+
+    updateMessage(conversationId, messageId, {
+      ...message,
+      content: trimmedContent,
+      timestamp: Date.now(),
+    });
+
+    handleCancelEdit();
+
+    try {
+      const aiResponse = await sendChatMessage(trimmedContent);
+
+      const assistantMessage: Message = {
+        id: nextMessage?.role === "assistant" ? nextMessage.id : Date.now(),
+        role: "assistant",
+        timestamp: Date.now(),
+        content: aiResponse,
+        feedback: null,
+      };
+
+      if (nextMessage?.role === "assistant") {
+        updateMessage(conversationId, nextMessage.id, assistantMessage);
+      } else {
+        addMessageToConversation(conversationId, assistantMessage);
+      }
+    } catch (error) {
+      console.error("Edit regeneration error:", error);
+      setError(
+        error instanceof Error
+          ? error.message
+          : "Unable to regenerate response. Please try again."
+      );
+    } finally {
+      setIsTyping(false);
+    }
+  };
+  const handleDeleteMessage = (messageId: number) => {
+    if (!activeConversation || isTyping) return;
+
+    const confirmed = window.confirm(
+      "Are you sure you want to delete this message?"
+    );
+
+    if (!confirmed) return;
+
+    deleteMessage(activeConversation.id, messageId);
+
+    if (editingMessageId === messageId) {
+      handleCancelEdit();
+    }
+  };
+
+  const handleFeedback = (
+    messageId: number,
+    feedback: "like" | "dislike"
+  ) => {
+    if (!activeConversation) return;
+
+    const message = activeConversation.messages.find(
+      (item) => item.id === messageId
+    );
+
+    if (!message) return;
+
+    updateMessage(activeConversation.id, messageId, {
+      ...message,
+      feedback: message.feedback === feedback ? null : feedback,
+    });
+  };
   const handleNewChat = () => {
     createNewChat();
     setInput("");
@@ -210,7 +373,18 @@ function App() {
         </button>
 
         <div className="chat-history">
-          <h3>Recent Chats</h3>
+          <div className="chat-history-header">
+            <h3>{showArchived ? "Archived Chats" : "Recent Chats"}</h3>
+            <button
+              className="toggle-archived"
+              onClick={() => {
+                setShowArchived((previous) => !previous);
+                setChatSearch("");
+              }}
+            >
+              {showArchived ? "Recent" : "Archived"}
+            </button>
+          </div>
           <input type="search" className="chat-search" placeholder="Search chats..." value={chatSearch} onChange={(event) => setChatSearch(event.target.value)} />
 
           {filteredConversations.length === 0 ? (
@@ -231,6 +405,7 @@ function App() {
               <MessageSquare size={16} />
 
               <span title={conversation.title}>
+                {conversation.pinned && <Pin size={13} className="pinned-indicator" />}
                 {conversation.title}
               </span>
 
@@ -244,6 +419,40 @@ function App() {
                   }}
                 >
                   <Pencil size={14} />
+                </button>
+
+                <button
+                  aria-label={conversation.pinned ? "Unpin conversation" : "Pin conversation"}
+                  title={conversation.pinned ? "Unpin" : "Pin"}
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    togglePinChat(conversation.id);
+                  }}
+                >
+                  <Pin size={14} />
+                </button>
+                <button
+                  aria-label={conversation.archived ? "Restore conversation" : "Archive conversation"}
+                  title={conversation.archived ? "Restore" : "Archive"}
+                  onClick={(event) => {
+                    event.stopPropagation();
+
+                    if (!conversation.archived && conversation.id === activeConversationId) {
+                      const nextConversation = conversations.find(
+                        (item) => item.id !== conversation.id && !item.archived
+                      );
+
+                      if (nextConversation) {
+                        selectChat(nextConversation.id);
+                      } else {
+                        createNewChat();
+                      }
+                    }
+
+                    toggleArchiveChat(conversation.id);
+                  }}
+                >
+                  <Archive size={14} />
                 </button>
 
                 <button
@@ -325,8 +534,102 @@ function App() {
                     )}
                   </div>
 
-                  <div className="message-content"><ReactMarkdown remarkPlugins={[remarkGfm]} components={{ code({ className, children }) { const match = /language-(\w+)/.exec(className || ""); return match ? <Suspense fallback={<div className="code-loading">Loading code...</div>}><CodeBlock code={String(children).replace(/\n$/, "")} language={match[1]} /></Suspense> : <code className={className}>{children}</code>; } }}>{message.content}</ReactMarkdown></div>
+                  {message.role === "user" && editingMessageId === message.id ? (
+                    <div className="message-edit-form">
+                      <textarea
+                        className="message-edit-input"
+                        value={editedContent}
+                        onChange={(event) => setEditedContent(event.target.value)}
+                        rows={3}
+                      />
+                      <div className="message-edit-actions">
+                        <button
+                          className="save-edit-button"
+                          onClick={() => handleSaveEdit(message.id)}
+                          disabled={!editedContent.trim() || isTyping}
+                        >
+                          Save & Regenerate
+                        </button>
+                        <button
+                          className="cancel-edit-button"
+                          onClick={handleCancelEdit}
+                        >
+                          Cancel
+                        </button>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="message-content"><ReactMarkdown remarkPlugins={[remarkGfm]} components={{ code({ className, children }) { const match = /language-(\w+)/.exec(className || ""); return match ? <Suspense fallback={<div className="code-loading">Loading code...</div>}><CodeBlock code={String(children).replace(/\n$/, "")} language={match[1]} /></Suspense> : <code className={className}>{children}</code>; } }}>{message.content}</ReactMarkdown></div>
+                  )}
                   <span className="message-timestamp">{new Date(message.timestamp ?? message.id).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</span>
+                  {message.role === "user" && editingMessageId !== message.id && (
+                    <div className="message-actions">
+                      <button
+                        className="edit-message-button"
+                        onClick={() => handleEditMessage(message)}
+                        disabled={isTyping || editingMessageId !== null}
+                        title="Edit message"
+                      >
+                        <Pencil size={14} />
+                        Edit
+                      </button>
+                      <button
+                        className="delete-message-button"
+                        onClick={() => handleDeleteMessage(message.id)}
+                        disabled={isTyping}
+                        title="Delete message"
+                      >
+                        <Trash2 size={14} />
+                        Delete
+                      </button>
+                    </div>
+                  )}
+                  {message.role === "assistant" && (
+                    <div className="message-actions">
+                      <button
+                        className="copy-message-button"
+                        onClick={() => handleCopyMessage(message.content)}
+                        title="Copy message"
+                      >
+                        <Copy size={14} />
+                        Copy
+                      </button>
+                      <button
+                        className="regenerate-message-button"
+                        onClick={() => handleRegenerate(message.id)}
+                        disabled={isTyping}
+                        title="Regenerate response"
+                      >
+                        <RefreshCw size={14} />
+                        Regenerate
+                      </button>
+                      <button
+                        className={`feedback-button ${message.feedback === "like" ? "active like-active" : ""}`}
+                        onClick={() => handleFeedback(message.id, "like")}
+                        title="Helpful response"
+                        disabled={isTyping}
+                      >
+                        <ThumbsUp size={14} />
+                      </button>
+                      <button
+                        className={`feedback-button ${message.feedback === "dislike" ? "active dislike-active" : ""}`}
+                        onClick={() => handleFeedback(message.id, "dislike")}
+                        title="Unhelpful response"
+                        disabled={isTyping}
+                      >
+                        <ThumbsDown size={14} />
+                      </button>
+                      <button
+                        className="delete-message-button"
+                        onClick={() => handleDeleteMessage(message.id)}
+                        disabled={isTyping}
+                        title="Delete message"
+                      >
+                        <Trash2 size={14} />
+                        Delete
+                      </button>
+                    </div>
+                  )}
                 </div>
               ))}
 
@@ -385,6 +688,23 @@ function App() {
 }
 
 export default App;
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 
 

@@ -1,4 +1,4 @@
-﻿#root {
+#root {
   min-height: 100vh;
   width: 100%;
 }
@@ -414,6 +414,36 @@ button {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
+}
+
+.chat-history-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 8px;
+}
+
+.chat-history-header h3 {
+  padding: 0;
+  margin: 0;
+}
+
+.toggle-archived {
+  padding: 5px 8px;
+  border: 1px solid #39394b;
+  border-radius: 6px;
+  background: #1c1c2a;
+  color: #aaaabb;
+  font-size: 10px;
+  cursor: pointer;
+  transition: 0.2s ease;
+}
+
+.toggle-archived:hover {
+  background: #25223d;
+  border-color: #51458a;
+  color: #fff;
 }
 
 .chat-history h3 {
@@ -840,4 +870,184 @@ button {
     transform: translateY(-7px);
     opacity: 1;
   }
+}
+
+.copy-message-button {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 8px;
+  padding: 6px 10px;
+  border: 1px solid #343447;
+  border-radius: 6px;
+  background: transparent;
+  color: #a1a1b5;
+  font-size: 12px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.copy-message-button:hover {
+  background: #252538;
+  color: #ffffff;
+  border-color: #8b5cf6;
+}
+
+.message-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.regenerate-message-button {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 8px;
+  padding: 6px 10px;
+  border: 1px solid #343447;
+  border-radius: 6px;
+  background: transparent;
+  color: #a1a1b5;
+  font-size: 12px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.regenerate-message-button:hover:not(:disabled) {
+  background: #252538;
+  color: #ffffff;
+  border-color: #8b5cf6;
+}
+
+.regenerate-message-button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.feedback-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-top: 8px;
+  padding: 7px;
+  border: 1px solid #343447;
+  border-radius: 6px;
+  background: transparent;
+  color: #a1a1b5;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.feedback-button:hover:not(:disabled) {
+  background: #252538;
+  color: #ffffff;
+  border-color: #8b5cf6;
+}
+
+.feedback-button.active.like-active {
+  color: #22c55e;
+  border-color: #22c55e;
+  background: rgba(34, 197, 94, 0.1);
+}
+
+.feedback-button.active.dislike-active {
+  color: #ef4444;
+  border-color: #ef4444;
+  background: rgba(239, 68, 68, 0.1);
+}
+
+.feedback-button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.message-edit-form {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.message-edit-input {
+  width: 100%;
+  min-height: 80px;
+  resize: vertical;
+  padding: 10px 12px;
+  border: 1px solid #343447;
+  border-radius: 8px;
+  background: #171725;
+  color: #fff;
+  font: inherit;
+  outline: none;
+}
+
+.message-edit-input:focus {
+  border-color: #8b5cf6;
+}
+
+.message-edit-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.save-edit-button,
+.cancel-edit-button,
+.edit-message-button {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 10px;
+  border: 1px solid #343447;
+  border-radius: 6px;
+  background: transparent;
+  color: #a1a1b5;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.save-edit-button:hover:not(:disabled),
+.edit-message-button:hover:not(:disabled),
+.cancel-edit-button:hover {
+  background: #252538;
+  color: #fff;
+  border-color: #8b5cf6;
+}
+
+.save-edit-button:disabled,
+.edit-message-button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.delete-message-button {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 10px;
+  border: 1px solid #343447;
+  border-radius: 6px;
+  background: transparent;
+  color: #a1a1b5;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.delete-message-button:hover:not(:disabled) {
+  background: #2b1c25;
+  color: #f87171;
+  border-color: #ef4444;
+}
+
+.delete-message-button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.pinned-indicator {
+  display: inline-block;
+  vertical-align: middle;
+  margin-right: 6px;
+  color: #a78bfa;
+  flex-shrink: 0;
 }

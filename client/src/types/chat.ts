@@ -3,6 +3,7 @@ export type Message = {
   role: "user" | "assistant";
   content: string;
   timestamp?: number;
+  feedback?: "like" | "dislike" | null;
 };
 
 export type Conversation = {
@@ -10,6 +11,9 @@ export type Conversation = {
   title: string;
   createdAt: number;
   updatedAt: number;
+  pinned?: boolean;
+  archived?: boolean;
   messages: Message[];
 };
+
 

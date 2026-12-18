@@ -81,6 +81,42 @@ export function useConversations() {
     );
   };
 
+  const updateMessage = (
+    conversationId: string,
+    messageId: number,
+    updatedMessage: Message
+  ) => {
+    setConversations((previous) =>
+      previous.map((conversation) =>
+        conversation.id === conversationId
+          ? {
+              ...conversation,
+              updatedAt: Date.now(),
+              messages: conversation.messages.map((message) =>
+                message.id === messageId ? updatedMessage : message
+              ),
+            }
+          : conversation
+      )
+    );
+  };
+
+  const deleteMessage = (conversationId: string, messageId: number) => {
+    setConversations((previous) =>
+      previous.map((conversation) =>
+        conversation.id === conversationId
+          ? {
+              ...conversation,
+              updatedAt: Date.now(),
+              messages: conversation.messages.filter(
+                (message) => message.id !== messageId
+              ),
+            }
+          : conversation
+      )
+    );
+  };
+
   const renameChat = (id: string, newTitle: string) => {
     const trimmedTitle = newTitle.trim();
 
@@ -95,6 +131,24 @@ export function useConversations() {
     );
   };
 
+  const togglePinChat = (id: string) => {
+    setConversations((previous) =>
+      previous.map((conversation) =>
+        conversation.id === id
+          ? { ...conversation, pinned: !conversation.pinned }
+          : conversation
+      )
+    );
+  };
+  const toggleArchiveChat = (id: string) => {
+    setConversations((previous) =>
+      previous.map((conversation) =>
+        conversation.id === id
+          ? { ...conversation, archived: !conversation.archived }
+          : conversation
+      )
+    );
+  };
   const deleteChat = (id: string) => {
     const remainingConversations = conversations.filter(
       (conversation) => conversation.id !== id
@@ -129,11 +183,17 @@ export function useConversations() {
     createNewChat,
     selectChat,
     addMessage,
+    updateMessage,
+    deleteMessage,
     renameChat,
+    togglePinChat,
+    toggleArchiveChat,
     deleteChat,
     clearAllChats,
   };
 }
+
+
 
 
 
