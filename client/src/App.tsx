@@ -60,7 +60,7 @@ function App() {
     .filter((conversation) =>
       conversation.title.toLowerCase().includes(chatSearch.toLowerCase().trim())
     )
-    .sort((a, b) => Number(Boolean(b.pinned)) - Number(Boolean(a.pinned)));
+    .sort((a, b) => Number(Boolean(b.pinned)) - Number(Boolean(a.pinned)) || b.updatedAt - a.updatedAt);
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({
@@ -404,10 +404,15 @@ function App() {
             >
               <MessageSquare size={16} />
 
-              <span title={conversation.title}>
-                {conversation.pinned && <Pin size={13} className="pinned-indicator" />}
-                {conversation.title}
-              </span>
+              <div className="chat-history-details">
+                <span title={conversation.title}>
+                  {conversation.pinned && <Pin size={13} className="pinned-indicator" />}
+                  {conversation.title}
+                </span>
+                <small>
+                  Updated {new Date(conversation.updatedAt).toLocaleDateString()}
+                </small>
+              </div>
 
               <div className="chat-actions">
                 <button

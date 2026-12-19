@@ -125,7 +125,7 @@ export function useConversations() {
     setConversations((previous) =>
       previous.map((conversation) =>
         conversation.id === id
-          ? { ...conversation, title: trimmedTitle }
+          ? { ...conversation, title: trimmedTitle, updatedAt: Date.now() }
           : conversation
       )
     );

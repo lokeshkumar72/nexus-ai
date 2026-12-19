@@ -484,12 +484,25 @@ button {
   flex-shrink: 0;
 }
 
-.chat-history-item > span {
+.chat-history-details {
+  display: flex;
   flex: 1;
+  flex-direction: column;
+  gap: 4px;
   min-width: 0;
+}
+
+.chat-history-details > span {
+  display: block;
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
+}
+
+.chat-history-details small {
+  color: #77778d;
+  font-size: 10px;
+  white-space: nowrap;
 }
 
 .chat-actions {
