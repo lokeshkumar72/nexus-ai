@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
-import type { Conversation, Message } from "../types/chat";
+import type { Conversation, ConversationFolder, Message } from "../types/chat";
 import { createConversation, generateChatTitle } from "../utils/chat";
-import { loadConversations, saveConversations, loadActiveChatId, saveActiveChatId } from "../utils/storage";
+import { loadConversations, saveConversations, loadActiveChatId, saveActiveChatId, loadFolders, saveFolders } from "../utils/storage";
 
 export function useConversations() {
   const [conversations, setConversations] = useState<Conversation[]>(() => {
@@ -11,6 +11,8 @@ export function useConversations() {
       ? savedConversations
       : [createConversation()];
   });
+
+  const [folders, setFolders] = useState<ConversationFolder[]>(() => loadFolders());
 
   const [activeConversationId, setActiveConversationId] = useState<string>(
     () => {
@@ -30,6 +32,10 @@ export function useConversations() {
   }, [conversations]);
 
   useEffect(() => {
+    saveFolders(folders);
+  }, [folders]);
+
+  useEffect(() => {
     if (!activeConversationId && conversations.length > 0) {
       setActiveConversationId(conversations[0].id);
     }
@@ -46,6 +52,70 @@ export function useConversations() {
       (conversation) => conversation.id === activeConversationId
     ) ?? conversations[0];
 
+  const createFolder = (name: string) => {
+    const trimmedName = name.trim();
+
+    if (!trimmedName) return;
+
+    const alreadyExists = folders.some(
+      (folder) => folder.name.toLowerCase() === trimmedName.toLowerCase()
+    );
+
+    if (alreadyExists) return;
+
+    const newFolder: ConversationFolder = {
+      id: crypto.randomUUID(),
+      name: trimmedName,
+      createdAt: Date.now(),
+    };
+
+    setFolders((previous) => [...previous, newFolder]);
+  };
+  const renameFolder = (id: string, newName: string) => {
+    const trimmedName = newName.trim();
+
+    if (!trimmedName) return;
+
+    const alreadyExists = folders.some(
+      (folder) =>
+        folder.id !== id &&
+        folder.name.toLowerCase() === trimmedName.toLowerCase()
+    );
+
+    if (alreadyExists) return;
+
+    setFolders((previous) =>
+      previous.map((folder) =>
+        folder.id === id ? { ...folder, name: trimmedName } : folder
+      )
+    );
+  };
+  const deleteFolder = (id: string) => {
+    setFolders((previous) =>
+      previous.filter((folder) => folder.id !== id)
+    );
+
+    setConversations((previous) =>
+      previous.map((conversation) =>
+        conversation.folderId === id
+          ? { ...conversation, folderId: undefined }
+          : conversation
+      )
+    );
+  };
+  const moveChatToFolder = (conversationId: string, folderId?: string) => {
+    if (folderId && !folders.some((folder) => folder.id === folderId)) {
+      return;
+    }
+
+    setConversations((previous) =>
+      previous.map((conversation) =>
+        conversation.id === conversationId
+          ? { ...conversation, folderId }
+          : conversation
+      )
+    );
+  };
   const createNewChat = () => {
     const newConversation = createConversation();
 
@@ -178,8 +248,13 @@ export function useConversations() {
 
   return {
     conversations,
+    folders,
     activeConversation,
     activeConversationId,
+    createFolder,
+    renameFolder,
+    deleteFolder,
+    moveChatToFolder,
     createNewChat,
     selectChat,
     addMessage,

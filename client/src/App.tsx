@@ -30,8 +30,13 @@ import { sendChatMessage } from "./services/chat.service";
 function App() {
   const {
     conversations,
+    folders,
     activeConversation,
     activeConversationId,
+    createFolder,
+    renameFolder,
+    deleteFolder,
+    moveChatToFolder,
     createNewChat,
     selectChat,
     addMessage,
@@ -49,6 +54,7 @@ function App() {
   const [error, setError] = useState("");
   const [chatSearch, setChatSearch] = useState("");
   const [showArchived, setShowArchived] = useState(false);
+  const [activeFolderId, setActiveFolderId] = useState<string | null>(null);
   const [editingMessageId, setEditingMessageId] = useState<number | null>(null);
   const [editedContent, setEditedContent] = useState("");
 
@@ -57,6 +63,9 @@ function App() {
   const messages = activeConversation?.messages ?? [];
   const filteredConversations = conversations
     .filter((conversation) => Boolean(conversation.archived) === showArchived)
+    .filter((conversation) =>
+      showArchived || !activeFolderId || conversation.folderId === activeFolderId
+    )
     .filter((conversation) =>
       conversation.title.toLowerCase().includes(chatSearch.toLowerCase().trim())
     )
@@ -67,6 +76,34 @@ function App() {
       behavior: "smooth",
     });
   }, [messages, isTyping]);
+
+  const handleCreateFolder = () => {
+    const folderName = window.prompt("Enter a folder name:");
+
+    if (folderName?.trim()) {
+      createFolder(folderName);
+    }
+  };
+
+  const handleRenameFolder = (id: string, currentName: string) => {
+    const newName = window.prompt("Rename folder:", currentName);
+
+    if (newName?.trim()) {
+      renameFolder(id, newName);
+    }
+  };
+
+  const handleDeleteFolder = (id: string, name: string) => {
+    const confirmed = window.confirm(`Delete folder "${name}"? Conversations will remain in Recent Chats.`);
+
+    if (confirmed) {
+      deleteFolder(id);
+
+      if (activeFolderId === id) {
+        setActiveFolderId(null);
+      }
+    }
+  };
 
   const handleSend = async () => {
     const trimmedInput = input.trim();
@@ -372,6 +409,58 @@ function App() {
           Clear All Chats
         </button>
 
+        <div className="folder-section">
+          <div className="folder-header">
+            <h3>Folders</h3>
+            <button
+              className="create-folder-button"
+              onClick={handleCreateFolder}
+              title="Create folder"
+            >
+              <Plus size={15} />
+              <span>New Folder</span>
+            </button>
+          </div>
+
+          <button
+            className={`folder-item ${activeFolderId === null ? "active" : ""}`}
+            onClick={() => {
+              setActiveFolderId(null);
+              setShowArchived(false);
+            }}
+          >
+            All Chats
+          </button>
+
+          {folders.map((folder) => (
+            <div className="folder-row" key={folder.id}>
+              <button
+                className={`folder-item ${activeFolderId === folder.id ? "active" : ""}`}
+                onClick={() => {
+                  setActiveFolderId(folder.id);
+                  setShowArchived(false);
+                }}
+              >
+                {folder.name}
+              </button>
+
+              <button
+                title="Rename folder"
+                onClick={() => handleRenameFolder(folder.id, folder.name)}
+              >
+                <Pencil size={13} />
+              </button>
+
+              <button
+                title="Delete folder"
+                onClick={() => handleDeleteFolder(folder.id, folder.name)}
+              >
+                <Trash2 size={13} />
+              </button>
+            </div>
+          ))}
+        </div>
+
         <div className="chat-history">
           <div className="chat-history-header">
             <h3>{showArchived ? "Archived Chats" : "Recent Chats"}</h3>
@@ -415,6 +504,27 @@ function App() {
               </div>
 
               <div className="chat-actions">
+                <select
+                  className="move-chat-select"
+                  title="Move conversation to folder"
+                  aria-label="Move conversation to folder"
+                  value={conversation.folderId ?? ""}
+                  onClick={(event) => event.stopPropagation()}
+                  onChange={(event) => {
+                    event.stopPropagation();
+                    const selectedFolderId = event.target.value;
+                    moveChatToFolder(conversation.id, selectedFolderId || undefined);
+                    console.log("Moved conversation:", conversation.id, "Folder:", selectedFolderId);
+                  }}
+                >
+                  <option value="">No folder</option>
+                  {folders.map((folder) => (
+                    <option key={folder.id} value={folder.id}>
+                      {folder.name}
+                    </option>
+                  ))}
+                </select>
+
                 <button
                   aria-label="Rename conversation"
                   title="Rename"

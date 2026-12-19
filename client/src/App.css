@@ -1064,3 +1064,126 @@ button {
   color: #a78bfa;
   flex-shrink: 0;
 }
+
+/* ==============================
+   CONVERSATION FOLDERS
+================================ */
+
+.folder-section {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  margin-top: 18px;
+}
+
+.folder-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 8px;
+}
+
+.folder-header h3 {
+  margin: 0;
+  color: #85859a;
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.8px;
+}
+
+.folder-header button,
+.folder-row > button:not(.folder-item) {
+  display: grid;
+  place-items: center;
+  width: 25px;
+  height: 25px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: #9999ad;
+  cursor: pointer;
+}
+
+.folder-header button:hover,
+.folder-row > button:not(.folder-item):hover {
+  background: #39364f;
+  color: #fff;
+}
+
+.folder-row {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.folder-item {
+  flex: 1;
+  min-width: 0;
+  padding: 8px 10px;
+  overflow: hidden;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  background: transparent;
+  color: #aaaabb;
+  font-size: 12px;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.folder-item:hover {
+  background: #1c1c2a;
+  color: #fff;
+}
+
+.folder-item.active {
+  background: #25223d;
+  border-color: #51458a;
+  color: #fff;
+}
+
+.move-chat-select {
+  width: 72px;
+  max-width: 72px;
+  padding: 4px 2px;
+  border: 1px solid #39394b;
+  border-radius: 5px;
+  outline: none;
+  background: #1c1c2a;
+  color: #aaaabb;
+  font-size: 9px;
+  cursor: pointer;
+}
+
+.move-chat-select:focus {
+  border-color: #51458a;
+}
+
+.move-chat-select option {
+  background: #1c1c2a;
+  color: #fff;
+}
+
+
+.create-folder-button {
+  display: flex !important;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  width: auto !important;
+  padding: 5px 9px;
+  border: 1px solid #51458a !important;
+  border-radius: 6px;
+  background: #25223d !important;
+  color: #c4b5fd !important;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.create-folder-button:hover {
+  background: #39315f !important;
+  color: #fff !important;
+}
+

@@ -1,4 +1,4 @@
-﻿import type { Conversation } from "../types/chat";
+import type { Conversation, ConversationFolder } from "../types/chat";
 
 const STORAGE_KEY = "nexus-ai-conversations";
 
@@ -39,4 +39,30 @@ export function loadActiveChatId(): string {
 
 export function saveActiveChatId(id: string): void {
   localStorage.setItem(ACTIVE_CHAT_KEY, id);
+}
+
+
+const FOLDERS_STORAGE_KEY = "nexus-ai-folders";
+
+export function loadFolders(): ConversationFolder[] {
+  try {
+    const storedData = localStorage.getItem(FOLDERS_STORAGE_KEY);
+
+    if (!storedData) return [];
+
+    const parsedData: unknown = JSON.parse(storedData);
+
+    return Array.isArray(parsedData) ? parsedData as ConversationFolder[] : [];
+  } catch (error) {
+    console.error("Failed to load folders:", error);
+    return [];
+  }
+}
+
+export function saveFolders(folders: ConversationFolder[]): void {
+  try {
+    localStorage.setItem(FOLDERS_STORAGE_KEY, JSON.stringify(folders));
+  } catch (error) {
+    console.error("Failed to save folders:", error);
+  }
 }

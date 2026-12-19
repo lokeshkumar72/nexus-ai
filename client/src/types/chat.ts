@@ -13,7 +13,15 @@ export type Conversation = {
   updatedAt: number;
   pinned?: boolean;
   archived?: boolean;
+  folderId?: string;
   messages: Message[];
 };
 
+
+
+export type ConversationFolder = {
+  id: string;
+  name: string;
+  createdAt: number;
+};
 
