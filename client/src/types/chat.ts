@@ -14,6 +14,7 @@ export type Conversation = {
   pinned?: boolean;
   archived?: boolean;
   folderId?: string;
+  tagIds?: string[];
   messages: Message[];
 };
 
@@ -25,3 +26,10 @@ export type ConversationFolder = {
   createdAt: number;
 };
 
+
+export type ConversationTag = {
+  id: string;
+  name: string;
+  color: string;
+  createdAt: number;
+};

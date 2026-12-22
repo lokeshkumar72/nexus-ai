@@ -1,4 +1,4 @@
-import type { Conversation, ConversationFolder } from "../types/chat";
+import type { Conversation, ConversationFolder, ConversationTag } from "../types/chat";
 
 const STORAGE_KEY = "nexus-ai-conversations";
 
@@ -64,5 +64,30 @@ export function saveFolders(folders: ConversationFolder[]): void {
     localStorage.setItem(FOLDERS_STORAGE_KEY, JSON.stringify(folders));
   } catch (error) {
     console.error("Failed to save folders:", error);
+  }
+}
+
+const TAGS_STORAGE_KEY = "nexus-ai-tags";
+
+export function loadTags(): ConversationTag[] {
+  try {
+    const storedData = localStorage.getItem(TAGS_STORAGE_KEY);
+
+    if (!storedData) return [];
+
+    const parsedData: unknown = JSON.parse(storedData);
+
+    return Array.isArray(parsedData) ? parsedData as ConversationTag[] : [];
+  } catch (error) {
+    console.error("Failed to load tags:", error);
+    return [];
+  }
+}
+
+export function saveTags(tags: ConversationTag[]): void {
+  try {
+    localStorage.setItem(TAGS_STORAGE_KEY, JSON.stringify(tags));
+  } catch (error) {
+    console.error("Failed to save tags:", error);
   }
 }

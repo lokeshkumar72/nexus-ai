@@ -1187,3 +1187,146 @@ button {
   color: #fff !important;
 }
 
+
+/* Conversation Tags */
+
+.tag-section {
+  padding: 14px 12px;
+  border-bottom: 1px solid #29293a;
+}
+
+.tag-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 9px;
+}
+
+.tag-header h3 {
+  margin: 0;
+  color: #9999ad;
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.8px;
+}
+
+.create-tag-button {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 8px;
+  border: 1px solid #51458a;
+  border-radius: 6px;
+  background: #25223d;
+  color: #c4b5fd;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.create-tag-button:hover {
+  background: #39315f;
+  color: #fff;
+}
+
+.tag-row {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.tag-row > button:not(.tag-item) {
+  display: grid;
+  place-items: center;
+  width: 25px;
+  height: 25px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: #9999ad;
+  cursor: pointer;
+}
+
+.tag-row > button:not(.tag-item):hover {
+  background: #39364f;
+  color: #fff;
+}
+
+.tag-item {
+  display: flex;
+  align-items: center;
+  flex: 1;
+  min-width: 0;
+  gap: 8px;
+  padding: 8px 10px;
+  overflow: hidden;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  background: transparent;
+  color: #aaaabb;
+  font-size: 12px;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.tag-item:hover {
+  background: #1c1c2a;
+  color: #fff;
+}
+
+.tag-item.active {
+  background: #25223d;
+  border-color: #51458a;
+  color: #fff;
+}
+
+.tag-dot {
+  width: 8px;
+  height: 8px;
+  flex-shrink: 0;
+  border-radius: 50%;
+}
+
+.chat-tag-select {
+  width: 58px;
+  max-width: 58px;
+  padding: 4px 2px;
+  border: 1px solid #39394b;
+  border-radius: 5px;
+  outline: none;
+  background: #1c1c2a;
+  color: #c4b5fd;
+  font-size: 9px;
+  cursor: pointer;
+}
+
+.chat-tag-select:focus {
+  border-color: #51458a;
+}
+
+.chat-tag-select option {
+  background: #1c1c2a;
+  color: #fff;
+}
+
+.chat-tag-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 5px;
+}
+
+.chat-tag-chip {
+  padding: 2px 6px;
+  border: 1px solid;
+  border-radius: 10px;
+  background: #1c1c2a;
+  font-size: 9px;
+  cursor: pointer;
+}
+
+.chat-tag-chip:hover {
+  background: #39364f;
+}

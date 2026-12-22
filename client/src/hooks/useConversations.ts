@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
-import type { Conversation, ConversationFolder, Message } from "../types/chat";
+import type { Conversation, ConversationFolder, ConversationTag, Message } from "../types/chat";
 import { createConversation, generateChatTitle } from "../utils/chat";
-import { loadConversations, saveConversations, loadActiveChatId, saveActiveChatId, loadFolders, saveFolders } from "../utils/storage";
+import { loadConversations, saveConversations, loadActiveChatId, saveActiveChatId, loadFolders, saveFolders, loadTags, saveTags } from "../utils/storage";
 
 export function useConversations() {
   const [conversations, setConversations] = useState<Conversation[]>(() => {
@@ -13,6 +13,7 @@ export function useConversations() {
   });
 
   const [folders, setFolders] = useState<ConversationFolder[]>(() => loadFolders());
+  const [tags, setTags] = useState<ConversationTag[]>(() => loadTags());
 
   const [activeConversationId, setActiveConversationId] = useState<string>(
     () => {
@@ -34,6 +35,10 @@ export function useConversations() {
   useEffect(() => {
     saveFolders(folders);
   }, [folders]);
+
+  useEffect(() => {
+    saveTags(tags);
+  }, [tags]);
 
   useEffect(() => {
     if (!activeConversationId && conversations.length > 0) {
@@ -114,6 +119,76 @@ export function useConversations() {
           ? { ...conversation, folderId }
           : conversation
       )
+    );
+  };
+  const createTag = (name: string, color = "#8b5cf6") => {
+    const trimmedName = name.trim();
+
+    if (!trimmedName) return;
+
+    const alreadyExists = tags.some(
+      (tag) => tag.name.toLowerCase() === trimmedName.toLowerCase()
+    );
+
+    if (alreadyExists) return;
+
+    const newTag: ConversationTag = {
+      id: crypto.randomUUID(),
+      name: trimmedName,
+      color,
+      createdAt: Date.now(),
+    };
+
+    setTags((previous) => [...previous, newTag]);
+  };
+  const renameTag = (id: string, newName: string) => {
+    const trimmedName = newName.trim();
+
+    if (!trimmedName) return;
+
+    const alreadyExists = tags.some(
+      (tag) =>
+        tag.id !== id &&
+        tag.name.toLowerCase() === trimmedName.toLowerCase()
+    );
+
+    if (alreadyExists) return;
+
+    setTags((previous) =>
+      previous.map((tag) =>
+        tag.id === id ? { ...tag, name: trimmedName } : tag
+      )
+    );
+  };
+  const deleteTag = (id: string) => {
+    setTags((previous) =>
+      previous.filter((tag) => tag.id !== id)
+    );
+
+    setConversations((previous) =>
+      previous.map((conversation) => ({
+        ...conversation,
+        tagIds: conversation.tagIds?.filter((tagId) => tagId !== id),
+      }))
+    );
+  };
+  const toggleChatTag = (conversationId: string, tagId: string) => {
+    if (!tags.some((tag) => tag.id === tagId)) return;
+
+    setConversations((previous) =>
+      previous.map((conversation) => {
+        if (conversation.id !== conversationId) return conversation;
+
+        const currentTagIds = conversation.tagIds ?? [];
+        const alreadyAssigned = currentTagIds.includes(tagId);
+
+        return {
+          ...conversation,
+          tagIds: alreadyAssigned
+            ? currentTagIds.filter((id) => id !== tagId)
+            : [...currentTagIds, tagId],
+        };
+      })
     );
   };
   const createNewChat = () => {
@@ -249,7 +324,12 @@ export function useConversations() {
   return {
     conversations,
     folders,
+    tags,
     activeConversation,
+    createTag,
+    renameTag,
+    deleteTag,
+    toggleChatTag,
     activeConversationId,
     createFolder,
     renameFolder,

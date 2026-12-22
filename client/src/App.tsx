@@ -31,7 +31,12 @@ function App() {
   const {
     conversations,
     folders,
+    tags,
     activeConversation,
+    createTag,
+    renameTag,
+    deleteTag,
+    toggleChatTag,
     activeConversationId,
     createFolder,
     renameFolder,
@@ -55,6 +60,7 @@ function App() {
   const [chatSearch, setChatSearch] = useState("");
   const [showArchived, setShowArchived] = useState(false);
   const [activeFolderId, setActiveFolderId] = useState<string | null>(null);
+  const [activeTagId, setActiveTagId] = useState<string | null>(null);
   const [editingMessageId, setEditingMessageId] = useState<number | null>(null);
   const [editedContent, setEditedContent] = useState("");
 
@@ -67,6 +73,9 @@ function App() {
       showArchived || !activeFolderId || conversation.folderId === activeFolderId
     )
     .filter((conversation) =>
+      !activeTagId || conversation.tagIds?.includes(activeTagId)
+    )
+    .filter((conversation) =>
       conversation.title.toLowerCase().includes(chatSearch.toLowerCase().trim())
     )
     .sort((a, b) => Number(Boolean(b.pinned)) - Number(Boolean(a.pinned)) || b.updatedAt - a.updatedAt);
@@ -77,6 +86,29 @@ function App() {
     });
   }, [messages, isTyping]);
 
+  const handleCreateTag = () => {
+    const tagName = window.prompt("Enter a tag name:");
+
+    if (tagName?.trim()) {
+      createTag(tagName);
+    }
+  };
+
+  const handleRenameTag = (id: string, currentName: string) => {
+    const newName = window.prompt("Rename tag:", currentName);
+
+    if (newName?.trim()) {
+      renameTag(id, newName);
+    }
+  };
+
+  const handleDeleteTag = (id: string, name: string) => {
+    const confirmed = window.confirm(`Delete tag "${name}"?`);
+
+    if (confirmed) {
+      deleteTag(id);
+    }
+  };
   const handleCreateFolder = () => {
     const folderName = window.prompt("Enter a folder name:");
 
@@ -461,6 +493,63 @@ function App() {
           ))}
         </div>
 
+        <div className="tag-section">
+          <div className="tag-header">
+            <h3>Tags</h3>
+            <button
+              className="create-tag-button"
+              onClick={handleCreateTag}
+              title="Create tag"
+            >
+              <Plus size={15} />
+              <span>New Tag</span>
+            </button>
+          </div>
+
+          <button
+            className={`tag-item ${activeTagId === null ? "active" : ""}`}
+            onClick={() => {
+              setActiveTagId(null);
+              setActiveFolderId(null);
+              setShowArchived(false);
+            }}
+          >
+            All Tags
+          </button>
+
+          {tags.map((tag) => (
+            <div className="tag-row" key={tag.id}>
+              <button
+                className={`tag-item ${activeTagId === tag.id ? "active" : ""}`}
+                onClick={() => {
+                  setActiveTagId(tag.id);
+                  setActiveFolderId(null);
+                  setShowArchived(false);
+                }}
+              >
+                <span
+                  className="tag-dot"
+                  style={{ backgroundColor: tag.color }}
+                />
+                {tag.name}
+              </button>
+
+              <button
+                title="Rename tag"
+                onClick={() => handleRenameTag(tag.id, tag.name)}
+              >
+                <Pencil size={13} />
+              </button>
+
+              <button
+                title="Delete tag"
+                onClick={() => handleDeleteTag(tag.id, tag.name)}
+              >
+                <Trash2 size={13} />
+              </button>
+            </div>
+          ))}
+        </div>
         <div className="chat-history">
           <div className="chat-history-header">
             <h3>{showArchived ? "Archived Chats" : "Recent Chats"}</h3>
@@ -501,6 +590,27 @@ function App() {
                 <small>
                   Updated {new Date(conversation.updatedAt).toLocaleDateString()}
                 </small>
+
+                {(conversation.tagIds ?? []).length > 0 && (
+                  <div className="chat-tag-chips">
+                    {tags
+                      .filter((tag) => conversation.tagIds?.includes(tag.id))
+                      .map((tag) => (
+                        <button
+                          key={tag.id}
+                          className="chat-tag-chip"
+                          style={{ borderColor: tag.color, color: tag.color }}
+                          title={`Remove ${tag.name} tag`}
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            toggleChatTag(conversation.id, tag.id);
+                          }}
+                        >
+                          {tag.name} ×
+                        </button>
+                      ))}
+                  </div>
+                )}
               </div>
 
               <div className="chat-actions">
@@ -523,6 +633,30 @@ function App() {
                       {folder.name}
                     </option>
                   ))}
+                </select>
+
+                <select
+                  className="chat-tag-select"
+                  title="Assign a tag"
+                  aria-label="Assign a tag"
+                  value=""
+                  onClick={(event) => event.stopPropagation()}
+                  onChange={(event) => {
+                    event.stopPropagation();
+                    const selectedTagId = event.target.value;
+                    if (selectedTagId) {
+                      toggleChatTag(conversation.id, selectedTagId);
+                    }
+                  }}
+                >
+                  <option value="">+ Tag</option>
+                  {tags
+                    .filter((tag) => !(conversation.tagIds ?? []).includes(tag.id))
+                    .map((tag) => (
+                      <option key={tag.id} value={tag.id}>
+                        {tag.name}
+                      </option>
+                    ))}
                 </select>
 
                 <button
