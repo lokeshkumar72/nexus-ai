@@ -1,4 +1,4 @@
-import "./App.css";
+﻿import "./App.css";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { lazy, Suspense } from "react";
@@ -25,7 +25,7 @@ import {
 
 import { useConversations } from "./hooks/useConversations";
 import type { Message } from "./types/chat";
-import { sendChatMessage } from "./services/chat.service";
+import { sendChatMessage, streamChatMessage } from "./services/chat.service";
 
 function App() {
   const {
@@ -156,19 +156,30 @@ function App() {
     setError("");
     setIsTyping(true);
 
+    const assistantMessage: Message = {
+      id: Date.now() + 1,
+      role: "assistant",
+      timestamp: Date.now(),
+      content: "",
+    };
+
+    addMessageToConversation(conversationId, assistantMessage);
+
+    let streamedContent = "";
+
     try {
-      const aiResponse = await sendChatMessage(trimmedInput);
+      await streamChatMessage(trimmedInput, (chunk) => {
+        streamedContent += chunk;
 
-      const assistantMessage: Message = {
-        id: Date.now(),
-        role: "assistant",
-        timestamp: Date.now(),
-        content: aiResponse,
-      };
-
-      addMessageToConversation(conversationId, assistantMessage);
+        updateMessage(conversationId, assistantMessage.id, {
+          ...assistantMessage,
+          content: streamedContent,
+        });
+      });
     } catch (error) {
-      console.error("Gemini API error:", error);
+      console.error("Gemini streaming API error:", error);
+
+      deleteMessage(conversationId, assistantMessage.id);
 
       setError(
         error instanceof Error
@@ -179,7 +190,6 @@ function App() {
       setIsTyping(false);
     }
   };
-
   const addMessageToConversation = (
     conversationId: string,
     message: Message
@@ -606,7 +616,7 @@ function App() {
                             toggleChatTag(conversation.id, tag.id);
                           }}
                         >
-                          {tag.name} ×
+                          {tag.name} Ã—
                         </button>
                       ))}
                   </div>
@@ -937,6 +947,8 @@ function App() {
 }
 
 export default App;
+
+
 
 
 

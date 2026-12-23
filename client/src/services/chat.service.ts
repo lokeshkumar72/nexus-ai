@@ -26,3 +26,86 @@ export async function sendChatMessage(message: string): Promise<string> {
 
   return result.data.content;
 }
+
+export async function streamChatMessage(
+  message: string,
+  onChunk: (chunk: string) => void
+): Promise<void> {
+  const response = await fetch(`${API_URL}/chat/stream`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ message }),
+  });
+
+  if (!response.ok || !response.body) {
+    const result = await response.json().catch(() => null);
+    throw new Error(result?.message || "Failed to start AI response stream.");
+  }
+
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "";
+
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+
+      if (done) break;
+
+      buffer += decoder.decode(value, { stream: true });
+
+      const events = buffer.split("\n\n");
+      buffer = events.pop() || "";
+
+      for (const event of events) {
+        const dataLine = event
+          .split("\n")
+          .find((line) => line.startsWith("data: "));
+
+        if (!dataLine) {
+          const errorLine = event
+            .split("\n")
+            .find((line) => line.startsWith("event: error"));
+
+          if (errorLine) {
+            throw new Error("AI response streaming failed.");
+          }
+
+          continue;
+        }
+
+        const data = dataLine.slice(6);
+
+        if (data === "[DONE]") {
+          return;
+        }
+
+        const parsed: { text?: string } = JSON.parse(data);
+
+        if (parsed.text) {
+          onChunk(parsed.text);
+        }
+      }
+    }
+
+    buffer += decoder.decode();
+
+    if (buffer.trim()) {
+      const dataLine = buffer
+        .split("\n")
+        .find((line) => line.startsWith("data: "));
+
+      if (dataLine && dataLine.slice(6) !== "[DONE]") {
+        const parsed: { text?: string } = JSON.parse(dataLine.slice(6));
+
+        if (parsed.text) {
+          onChunk(parsed.text);
+        }
+      }
+    }
+  } finally {
+    reader.releaseLock();
+  }
+}

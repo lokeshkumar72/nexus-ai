@@ -101,3 +101,44 @@ export async function generateGeminiResponse(message: string): Promise<string> {
 }
 
 
+
+export async function* streamGeminiResponse(
+  message: string
+): AsyncGenerator<string> {
+  try {
+    const { GoogleGenAI } = await import("@google/genai");
+
+    const ai = new GoogleGenAI({
+      apiKey,
+      httpOptions: {
+        timeout: 30000,
+        retryOptions: {
+          attempts: 3,
+          initialDelay: 1,
+          maxDelay: 3,
+          expBase: 2,
+          jitter: 0.2,
+        },
+      },
+    });
+
+    const response = await ai.models.generateContentStream({
+      model: "gemini-3.5-flash-lite",
+      contents: message,
+      config: {
+        systemInstruction: SYSTEM_INSTRUCTION,
+      },
+    });
+
+    for await (const chunk of response) {
+      const text = chunk.text;
+
+      if (text) {
+        yield text;
+      }
+    }
+  } catch (error) {
+    console.error("Gemini streaming API error:", error);
+    throw error;
+  }
+}
