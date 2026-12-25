@@ -1,4 +1,6 @@
-﻿export interface ChatApiResponse {
+import { getAccessToken } from "../utils/token";
+
+export interface ChatApiResponse {
   success: boolean;
   message: string;
   data: {
@@ -9,12 +11,23 @@
 
 const API_URL = import.meta.env.VITE_API_URL || "http://127.0.0.1:5000/api";
 
+function getAuthHeaders(): HeadersInit {
+  const token = getAccessToken();
+
+  if (!token) {
+    throw new Error("Authentication required. Please log in again.");
+  }
+
+  return {
+    "Content-Type": "application/json",
+    Authorization: `Bearer ${token}`,
+  };
+}
+
 export async function sendChatMessage(message: string): Promise<string> {
   const response = await fetch(`${API_URL}/chat`, {
     method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-    },
+    headers: getAuthHeaders(),
     body: JSON.stringify({ message }),
   });
 
@@ -33,9 +46,7 @@ export async function streamChatMessage(
 ): Promise<void> {
   const response = await fetch(`${API_URL}/chat/stream`, {
     method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-    },
+    headers: getAuthHeaders(),
     body: JSON.stringify({ message }),
   });
 

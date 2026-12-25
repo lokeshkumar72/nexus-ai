@@ -1,14 +1,34 @@
-﻿import dotenv from "dotenv";
+import dotenv from "dotenv";
 import path from "path";
-import app from "./app.js";
-import connectDB from "./config/db.js";
 
 dotenv.config({ path: path.resolve(__dirname, "../.env") });
 
-const PORT = Number(process.env.PORT) || 5000;
+const unwrapDefault = (module: any): any => {
+  let value = module;
+
+  while (
+    value &&
+    typeof value === "object" &&
+    "default" in value
+  ) {
+    value = value.default;
+  }
+
+  return value;
+};
 
 const startServer = async (): Promise<void> => {
   try {
+    const [appModule, dbModule] = await Promise.all([
+      import("./app.js"),
+      import("./config/db.js"),
+    ]);
+
+    const app = unwrapDefault(appModule);
+    const connectDB = unwrapDefault(dbModule);
+
+    const PORT = Number(process.env.PORT) || 5000;
+
     await connectDB();
 
     app.listen(PORT, () => {

@@ -10,6 +10,7 @@ export interface IMessage {
 
 export interface IConversation extends Document {
   id: string;
+  userId: mongoose.Types.ObjectId;
   title: string;
   createdAt: number;
   updatedAt: number;
@@ -40,7 +41,13 @@ const messageSchema = new Schema<IMessage>(
 );
 
 const conversationSchema = new Schema<IConversation>({
-  id: { type: String, required: true, unique: true, index: true },
+  id: { type: String, required: true },
+  userId: {
+    type: Schema.Types.ObjectId,
+    ref: "User",
+    required: true,
+    index: true,
+  },
   title: { type: String, required: true },
   createdAt: { type: Number, required: true },
   updatedAt: { type: Number, required: true },
@@ -50,6 +57,8 @@ const conversationSchema = new Schema<IConversation>({
   tagIds: { type: [String], default: [] },
   messages: { type: [messageSchema], default: [] },
 });
+
+conversationSchema.index({ userId: 1, id: 1 }, { unique: true });
 
 const Conversation = mongoose.model<IConversation>(
   "Conversation",

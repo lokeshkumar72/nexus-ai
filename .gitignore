@@ -27,3 +27,8 @@ Thumbs.db
 # Editors
 .vscode/
 .idea/
+
+# Temporary backups and test files
+*.backup.ts
+*.backup.tsx
+stream-test.json

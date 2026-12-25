@@ -3,6 +3,7 @@
   ConversationFolder,
   ConversationTag,
 } from "../types/chat";
+import { getAccessToken } from "../utils/token";
 
 export interface ConversationData {
   conversations: Conversation[];
@@ -18,8 +19,23 @@ interface ApiResponse<T> {
 
 const API_URL = import.meta.env.VITE_API_URL || "http://127.0.0.1:5000/api";
 
+function getAuthHeaders(): HeadersInit {
+  const token = getAccessToken();
+
+  if (!token) {
+    throw new Error("Authentication required. Please log in again.");
+  }
+
+  return {
+    "Content-Type": "application/json",
+    Authorization: `Bearer ${token}`,
+  };
+}
+
 export async function getConversationData(): Promise<ConversationData> {
-  const response = await fetch(`${API_URL}/conversations`);
+  const response = await fetch(`${API_URL}/conversations`, {
+    headers: getAuthHeaders(),
+  });
 
   const result: ApiResponse<ConversationData> = await response.json();
 
@@ -35,9 +51,7 @@ export async function syncConversationData(
 ): Promise<void> {
   const response = await fetch(`${API_URL}/conversations`, {
     method: "PUT",
-    headers: {
-      "Content-Type": "application/json",
-    },
+    headers: getAuthHeaders(),
     body: JSON.stringify(data),
   });
 

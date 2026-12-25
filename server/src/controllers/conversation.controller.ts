@@ -3,12 +3,51 @@ import Conversation from "../models/Conversation";
 import ConversationFolder from "../models/ConversationFolder";
 import ConversationTag from "../models/ConversationTag";
 
-export async function getConversationData(_req: Request, res: Response) {
+type SyncItem = Record<string, unknown> & { id: string };
+
+function prepareItems(items: SyncItem[], userId: string) {
+  return items.map((item) => {
+    const data = { ...item };
+
+    delete data._id;
+    delete data.__v;
+    delete data.userId;
+
+    return {
+      updateOne: {
+        filter: { userId, id: item.id },
+        update: { $set: { ...data, userId } },
+        upsert: true,
+      },
+    };
+  });
+}
+
+function hasValidIds(items: unknown[]): items is SyncItem[] {
+  return items.every(
+    (item) =>
+      item !== null &&
+      typeof item === "object" &&
+      typeof (item as Record<string, unknown>).id === "string" &&
+      (item as Record<string, unknown>).id !== ""
+  );
+}
+
+export async function getConversationData(req: Request, res: Response) {
   try {
+    if (!req.userId) {
+      return res.status(401).json({
+        success: false,
+        message: "Authentication required.",
+      });
+    }
+
+    const userId = req.userId;
+
     const [conversations, folders, tags] = await Promise.all([
-      Conversation.find().sort({ updatedAt: -1 }).lean(),
-      ConversationFolder.find().sort({ createdAt: 1 }).lean(),
-      ConversationTag.find().sort({ createdAt: 1 }).lean(),
+      Conversation.find({ userId }).sort({ updatedAt: -1 }).lean(),
+      ConversationFolder.find({ userId }).sort({ createdAt: 1 }).lean(),
+      ConversationTag.find({ userId }).sort({ createdAt: 1 }).lean(),
     ]);
 
     return res.status(200).json({
@@ -27,12 +66,22 @@ export async function getConversationData(_req: Request, res: Response) {
 
 export async function syncConversationData(req: Request, res: Response) {
   try {
+    if (!req.userId) {
+      return res.status(401).json({
+        success: false,
+        message: "Authentication required.",
+      });
+    }
+
     const { conversations, folders, tags } = req.body;
 
     if (
       !Array.isArray(conversations) ||
       !Array.isArray(folders) ||
-      !Array.isArray(tags)
+      !Array.isArray(tags) ||
+      !hasValidIds(conversations) ||
+      !hasValidIds(folders) ||
+      !hasValidIds(tags)
     ) {
       return res.status(400).json({
         success: false,
@@ -40,22 +89,33 @@ export async function syncConversationData(req: Request, res: Response) {
       });
     }
 
-    await Promise.all([
-      Conversation.deleteMany({}),
-      ConversationFolder.deleteMany({}),
-      ConversationTag.deleteMany({}),
-    ]);
+    const userId = req.userId;
 
     await Promise.all([
       conversations.length > 0
-        ? Conversation.insertMany(conversations)
+        ? Conversation.bulkWrite(prepareItems(conversations, userId))
         : Promise.resolve(),
       folders.length > 0
-        ? ConversationFolder.insertMany(folders)
+        ? ConversationFolder.bulkWrite(prepareItems(folders, userId))
         : Promise.resolve(),
       tags.length > 0
-        ? ConversationTag.insertMany(tags)
+        ? ConversationTag.bulkWrite(prepareItems(tags, userId))
         : Promise.resolve(),
+    ]);
+
+    await Promise.all([
+      Conversation.deleteMany({
+        userId,
+        id: { $nin: conversations.map((item) => item.id) },
+      }),
+      ConversationFolder.deleteMany({
+        userId,
+        id: { $nin: folders.map((item) => item.id) },
+      }),
+      ConversationTag.deleteMany({
+        userId,
+        id: { $nin: tags.map((item) => item.id) },
+      }),
     ]);
 
     return res.status(200).json({

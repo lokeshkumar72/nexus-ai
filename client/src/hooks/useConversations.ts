@@ -3,106 +3,75 @@ import type { Conversation, ConversationFolder, ConversationTag, Message } from 
 import { createConversation, generateChatTitle } from "../utils/chat";
 import { loadConversations, saveConversations, loadActiveChatId, saveActiveChatId, loadFolders, saveFolders, loadTags, saveTags } from "../utils/storage";
 import { getConversationData, syncConversationData } from "../services/conversation.service";
+import { useAuth } from "../context/AuthContext";
 
 export function useConversations() {
-  const [conversations, setConversations] = useState<Conversation[]>(() => {
-    const savedConversations = loadConversations();
+  const { user } = useAuth();
+  const userId = user?.id ?? "";
 
-    return savedConversations.length > 0
-      ? savedConversations
-      : [createConversation()];
+  const [conversations, setConversations] = useState<Conversation[]>(() => {
+    const saved = userId ? loadConversations(userId) : [];
+    return saved.length > 0 ? saved : [createConversation()];
   });
 
-  const [folders, setFolders] = useState<ConversationFolder[]>(() => loadFolders());
-  const [tags, setTags] = useState<ConversationTag[]>(() => loadTags());
-
-  const [isInitialized, setIsInitialized] = useState(false);
-
-  const [activeConversationId, setActiveConversationId] = useState<string>(
-    () => {
-      const savedConversations = loadConversations();
-      const savedActiveChatId = loadActiveChatId();
-
-      return savedConversations.some(
-        (conversation) => conversation.id === savedActiveChatId
-      )
-        ? savedActiveChatId
-        : savedConversations[0]?.id ?? "";
-    }
+  const [folders, setFolders] = useState<ConversationFolder[]>(() =>
+    userId ? loadFolders(userId) : []
   );
 
+  const [tags, setTags] = useState<ConversationTag[]>(() =>
+    userId ? loadTags(userId) : []
+  );
+
+  const [isInitialized, setIsInitialized] = useState(false);
+  const [canSync, setCanSync] = useState(false);
+
+  const [activeConversationId, setActiveConversationId] = useState<string>(() => {
+    const saved = userId ? loadConversations(userId) : [];
+    const activeId = userId ? loadActiveChatId(userId) : "";
+
+    return saved.some((conversation) => conversation.id === activeId)
+      ? activeId
+      : saved[0]?.id ?? "";
+  });
+
   useEffect(() => {
+    if (!userId) return;
+
     let cancelled = false;
 
     const initializeConversations = async () => {
+      setIsInitialized(false);
+      setCanSync(false);
+
       try {
         const remoteData = await getConversationData();
 
         if (cancelled) return;
 
-        const hasRemoteData =
-          remoteData.conversations.length > 0 ||
-          remoteData.folders.length > 0 ||
-          remoteData.tags.length > 0;
+        const loadedConversations =
+          remoteData.conversations.length > 0
+            ? remoteData.conversations
+            : [createConversation()];
 
-        if (hasRemoteData) {
-          const loadedConversations =
-            remoteData.conversations.length > 0
-              ? remoteData.conversations
-              : [createConversation()];
+        setConversations(loadedConversations);
+        setFolders(remoteData.folders);
+        setTags(remoteData.tags);
 
-          setConversations(loadedConversations);
-          setFolders(remoteData.folders);
-          setTags(remoteData.tags);
+        const savedActiveId = loadActiveChatId(userId);
 
-          const savedActiveChatId = loadActiveChatId();
+        setActiveConversationId(
+          loadedConversations.some(
+            (conversation) => conversation.id === savedActiveId
+          )
+            ? savedActiveId
+            : loadedConversations[0].id
+        );
 
-          setActiveConversationId(
-            loadedConversations.some(
-              (conversation) => conversation.id === savedActiveChatId
-            )
-              ? savedActiveChatId
-              : loadedConversations[0].id
-          );
-        } else {
-          const localConversations = loadConversations();
-          const migratedConversations =
-            localConversations.length > 0
-              ? localConversations
-              : [createConversation()];
-
-          const localData = {
-            conversations: migratedConversations,
-            folders: loadFolders(),
-            tags: loadTags(),
-          };
-
-          await syncConversationData(localData);
-
-          if (cancelled) return;
-
-          setConversations(localData.conversations);
-          setFolders(localData.folders);
-          setTags(localData.tags);
-
-          const savedActiveChatId = loadActiveChatId();
-
-          setActiveConversationId(
-            localData.conversations.some(
-              (conversation) => conversation.id === savedActiveChatId
-            )
-              ? savedActiveChatId
-              : localData.conversations[0].id
-          );
-
-          console.log("Local conversation data migrated to MongoDB.");
-        }
+        setCanSync(true);
       } catch (error) {
         console.error("Failed to initialize conversation data:", error);
       } finally {
-        if (!cancelled) {
-          setIsInitialized(true);
-        }
+        if (!cancelled) setIsInitialized(true);
       }
     };
 
@@ -111,9 +80,10 @@ export function useConversations() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [userId]);
+
   useEffect(() => {
-    if (!isInitialized) return;
+    if (!userId || !isInitialized || !canSync) return;
 
     const timeoutId = window.setTimeout(() => {
       void syncConversationData({
@@ -126,21 +96,22 @@ export function useConversations() {
     }, 1000);
 
     return () => window.clearTimeout(timeoutId);
-  }, [conversations, folders, tags, isInitialized]);
-  useEffect(() => {
-    if (!isInitialized) return;
-    saveConversations(conversations);
-  }, [conversations, isInitialized]);
+  }, [userId, conversations, folders, tags, isInitialized, canSync]);
 
   useEffect(() => {
-    if (!isInitialized) return;
-    saveFolders(folders);
-  }, [folders, isInitialized]);
+    if (!userId || !isInitialized) return;
+    saveConversations(userId, conversations);
+  }, [userId, conversations, isInitialized]);
 
   useEffect(() => {
-    if (!isInitialized) return;
-    saveTags(tags);
-  }, [tags, isInitialized]);
+    if (!userId || !isInitialized) return;
+    saveFolders(userId, folders);
+  }, [userId, folders, isInitialized]);
+
+  useEffect(() => {
+    if (!userId || !isInitialized) return;
+    saveTags(userId, tags);
+  }, [userId, tags, isInitialized]);
 
   useEffect(() => {
     if (!activeConversationId && conversations.length > 0) {
@@ -149,11 +120,9 @@ export function useConversations() {
   }, [activeConversationId, conversations]);
 
   useEffect(() => {
-    if (activeConversationId) {
-      saveActiveChatId(activeConversationId);
-    }
-  }, [activeConversationId]);
-
+    if (!userId || !activeConversationId) return;
+    saveActiveChatId(userId, activeConversationId);
+  }, [userId, activeConversationId]);
   const activeConversation =
     conversations.find(
       (conversation) => conversation.id === activeConversationId
@@ -450,6 +419,7 @@ export function useConversations() {
     clearAllChats,
   };
 }
+
 
 
 

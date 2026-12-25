@@ -1,93 +1,77 @@
-import type { Conversation, ConversationFolder, ConversationTag } from "../types/chat";
+﻿import type {
+  Conversation,
+  ConversationFolder,
+  ConversationTag,
+} from "../types/chat";
 
-const STORAGE_KEY = "nexus-ai-conversations";
+const getStorageKey = (key: string, userId: string) =>
+  `${key}:${userId}`;
 
-export function loadConversations(): Conversation[] {
+function loadArray<T>(key: string, userId: string): T[] {
   try {
-    const storedData = localStorage.getItem(STORAGE_KEY);
-
-    if (!storedData) {
-      return [];
-    }
-
-    const parsedData: unknown = JSON.parse(storedData);
-
-    if (!Array.isArray(parsedData)) {
-      return [];
-    }
-
-    return parsedData as Conversation[];
-  } catch (error) {
-    console.error("Failed to load conversations:", error);
-    return [];
-  }
-}
-
-export function saveConversations(conversations: Conversation[]): void {
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(conversations));
-  } catch (error) {
-    console.error("Failed to save conversations:", error);
-  }
-}
-
-const ACTIVE_CHAT_KEY = "nexus-ai-active-chat";
-
-export function loadActiveChatId(): string {
-  return localStorage.getItem(ACTIVE_CHAT_KEY) ?? "";
-}
-
-export function saveActiveChatId(id: string): void {
-  localStorage.setItem(ACTIVE_CHAT_KEY, id);
-}
-
-
-const FOLDERS_STORAGE_KEY = "nexus-ai-folders";
-
-export function loadFolders(): ConversationFolder[] {
-  try {
-    const storedData = localStorage.getItem(FOLDERS_STORAGE_KEY);
+    const storedData = localStorage.getItem(getStorageKey(key, userId));
 
     if (!storedData) return [];
 
     const parsedData: unknown = JSON.parse(storedData);
 
-    return Array.isArray(parsedData) ? parsedData as ConversationFolder[] : [];
+    return Array.isArray(parsedData) ? (parsedData as T[]) : [];
   } catch (error) {
-    console.error("Failed to load folders:", error);
+    console.error(`Failed to load ${key}:`, error);
     return [];
   }
 }
 
-export function saveFolders(folders: ConversationFolder[]): void {
+function saveArray<T>(key: string, userId: string, data: T[]): void {
   try {
-    localStorage.setItem(FOLDERS_STORAGE_KEY, JSON.stringify(folders));
+    localStorage.setItem(
+      getStorageKey(key, userId),
+      JSON.stringify(data)
+    );
   } catch (error) {
-    console.error("Failed to save folders:", error);
+    console.error(`Failed to save ${key}:`, error);
   }
 }
 
-const TAGS_STORAGE_KEY = "nexus-ai-tags";
-
-export function loadTags(): ConversationTag[] {
-  try {
-    const storedData = localStorage.getItem(TAGS_STORAGE_KEY);
-
-    if (!storedData) return [];
-
-    const parsedData: unknown = JSON.parse(storedData);
-
-    return Array.isArray(parsedData) ? parsedData as ConversationTag[] : [];
-  } catch (error) {
-    console.error("Failed to load tags:", error);
-    return [];
-  }
+export function loadConversations(userId: string): Conversation[] {
+  return loadArray<Conversation>("nexus-ai-conversations", userId);
 }
 
-export function saveTags(tags: ConversationTag[]): void {
-  try {
-    localStorage.setItem(TAGS_STORAGE_KEY, JSON.stringify(tags));
-  } catch (error) {
-    console.error("Failed to save tags:", error);
-  }
+export function saveConversations(
+  userId: string,
+  conversations: Conversation[]
+): void {
+  saveArray("nexus-ai-conversations", userId, conversations);
+}
+
+export function loadActiveChatId(userId: string): string {
+  return localStorage.getItem(
+    getStorageKey("nexus-ai-active-chat", userId)
+  ) ?? "";
+}
+
+export function saveActiveChatId(userId: string, id: string): void {
+  localStorage.setItem(getStorageKey("nexus-ai-active-chat", userId), id);
+}
+
+export function loadFolders(userId: string): ConversationFolder[] {
+  return loadArray<ConversationFolder>("nexus-ai-folders", userId);
+}
+
+export function saveFolders(
+  userId: string,
+  folders: ConversationFolder[]
+): void {
+  saveArray("nexus-ai-folders", userId, folders);
+}
+
+export function loadTags(userId: string): ConversationTag[] {
+  return loadArray<ConversationTag>("nexus-ai-tags", userId);
+}
+
+export function saveTags(
+  userId: string,
+  tags: ConversationTag[]
+): void {
+  saveArray("nexus-ai-tags", userId, tags);
 }
