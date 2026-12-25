@@ -1,7 +1,8 @@
-import { useEffect, useState } from "react";
+﻿import { useEffect, useState } from "react";
 import type { Conversation, ConversationFolder, ConversationTag, Message } from "../types/chat";
 import { createConversation, generateChatTitle } from "../utils/chat";
 import { loadConversations, saveConversations, loadActiveChatId, saveActiveChatId, loadFolders, saveFolders, loadTags, saveTags } from "../utils/storage";
+import { getConversationData, syncConversationData } from "../services/conversation.service";
 
 export function useConversations() {
   const [conversations, setConversations] = useState<Conversation[]>(() => {
@@ -14,6 +15,8 @@ export function useConversations() {
 
   const [folders, setFolders] = useState<ConversationFolder[]>(() => loadFolders());
   const [tags, setTags] = useState<ConversationTag[]>(() => loadTags());
+
+  const [isInitialized, setIsInitialized] = useState(false);
 
   const [activeConversationId, setActiveConversationId] = useState<string>(
     () => {
@@ -29,16 +32,115 @@ export function useConversations() {
   );
 
   useEffect(() => {
+    let cancelled = false;
+
+    const initializeConversations = async () => {
+      try {
+        const remoteData = await getConversationData();
+
+        if (cancelled) return;
+
+        const hasRemoteData =
+          remoteData.conversations.length > 0 ||
+          remoteData.folders.length > 0 ||
+          remoteData.tags.length > 0;
+
+        if (hasRemoteData) {
+          const loadedConversations =
+            remoteData.conversations.length > 0
+              ? remoteData.conversations
+              : [createConversation()];
+
+          setConversations(loadedConversations);
+          setFolders(remoteData.folders);
+          setTags(remoteData.tags);
+
+          const savedActiveChatId = loadActiveChatId();
+
+          setActiveConversationId(
+            loadedConversations.some(
+              (conversation) => conversation.id === savedActiveChatId
+            )
+              ? savedActiveChatId
+              : loadedConversations[0].id
+          );
+        } else {
+          const localConversations = loadConversations();
+          const migratedConversations =
+            localConversations.length > 0
+              ? localConversations
+              : [createConversation()];
+
+          const localData = {
+            conversations: migratedConversations,
+            folders: loadFolders(),
+            tags: loadTags(),
+          };
+
+          await syncConversationData(localData);
+
+          if (cancelled) return;
+
+          setConversations(localData.conversations);
+          setFolders(localData.folders);
+          setTags(localData.tags);
+
+          const savedActiveChatId = loadActiveChatId();
+
+          setActiveConversationId(
+            localData.conversations.some(
+              (conversation) => conversation.id === savedActiveChatId
+            )
+              ? savedActiveChatId
+              : localData.conversations[0].id
+          );
+
+          console.log("Local conversation data migrated to MongoDB.");
+        }
+      } catch (error) {
+        console.error("Failed to initialize conversation data:", error);
+      } finally {
+        if (!cancelled) {
+          setIsInitialized(true);
+        }
+      }
+    };
+
+    void initializeConversations();
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+  useEffect(() => {
+    if (!isInitialized) return;
+
+    const timeoutId = window.setTimeout(() => {
+      void syncConversationData({
+        conversations,
+        folders,
+        tags,
+      }).catch((error) => {
+        console.error("Failed to sync conversation data:", error);
+      });
+    }, 1000);
+
+    return () => window.clearTimeout(timeoutId);
+  }, [conversations, folders, tags, isInitialized]);
+  useEffect(() => {
+    if (!isInitialized) return;
     saveConversations(conversations);
-  }, [conversations]);
+  }, [conversations, isInitialized]);
 
   useEffect(() => {
+    if (!isInitialized) return;
     saveFolders(folders);
-  }, [folders]);
+  }, [folders, isInitialized]);
 
   useEffect(() => {
+    if (!isInitialized) return;
     saveTags(tags);
-  }, [tags]);
+  }, [tags, isInitialized]);
 
   useEffect(() => {
     if (!activeConversationId && conversations.length > 0) {
@@ -325,6 +427,7 @@ export function useConversations() {
     conversations,
     folders,
     tags,
+    isInitialized,
     activeConversation,
     createTag,
     renameTag,
@@ -347,6 +450,12 @@ export function useConversations() {
     clearAllChats,
   };
 }
+
+
+
+
+
+
 
 
 

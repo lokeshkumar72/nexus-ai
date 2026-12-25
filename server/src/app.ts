@@ -2,6 +2,7 @@
 import cors from "cors";
 import healthRoutes from "./routes/health.routes";
 import chatRoutes from "./routes/chat.routes";
+import conversationRoutes from "./routes/conversation.routes";
 
 const app = express();
 
@@ -24,6 +25,7 @@ app.get("/", (_req, res) => {
 
 app.use("/api/health", healthRoutes);
 app.use("/api/chat", chatRoutes);
+app.use("/api/conversations", conversationRoutes);
 
 app.use((_req, res) => {
   res.status(404).json({
@@ -33,3 +35,4 @@ app.use((_req, res) => {
 });
 
 export default app;
+

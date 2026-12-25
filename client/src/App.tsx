@@ -32,6 +32,7 @@ function App() {
     conversations,
     folders,
     tags,
+    isInitialized,
     activeConversation,
     createTag,
     renameTag,
@@ -426,6 +427,14 @@ function App() {
 
     URL.revokeObjectURL(url);
   };
+  if (!isInitialized) {
+    return (
+      <div style={{ minHeight: "100vh", display: "grid", placeItems: "center" }}>
+        Loading your conversations...
+      </div>
+    );
+  }
+
   return (
     <div className="chat-app">
       <aside className="sidebar">
@@ -947,6 +956,8 @@ function App() {
 }
 
 export default App;
+
+
 
 
 
