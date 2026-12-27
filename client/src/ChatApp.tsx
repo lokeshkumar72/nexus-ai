@@ -35,6 +35,9 @@ function ChatApp() {
     folders,
     tags,
     isInitialized,
+    syncStatus,
+    syncError,
+    retrySync,
     activeConversation,
     createTag,
     renameTag,
@@ -467,6 +470,34 @@ function ChatApp() {
           <Trash2 size={17} />
           Clear All Chats
         </button>
+
+        <div className={`sync-status ${syncStatus}`}>
+          <div className="sync-status-header">
+            <span className="sync-status-indicator" />
+            <span>
+              {syncStatus === "syncing"
+                ? "Syncing..."
+                : syncStatus === "synced"
+                  ? "Synced"
+                  : syncStatus === "error"
+                    ? "Sync failed"
+                    : "Ready to sync"}
+            </span>
+            {syncStatus === "error" && (
+              <button
+                className="sync-retry-button"
+                onClick={() => void retrySync()}
+                title="Retry conversation sync"
+              >
+                <RefreshCw size={14} />
+                Retry
+              </button>
+            )}
+          </div>
+          {syncStatus === "error" && syncError && (
+            <p className="sync-error-message">{syncError}</p>
+          )}
+        </div>
 
         <div className="folder-section">
           <div className="folder-header">

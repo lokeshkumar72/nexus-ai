@@ -25,6 +25,9 @@ export function useConversations() {
   const [isInitialized, setIsInitialized] = useState(false);
   const [canSync, setCanSync] = useState(false);
   const [initializedUserId, setInitializedUserId] = useState("");
+  const [syncStatus, setSyncStatus] = useState<"idle" | "syncing" | "synced" | "error">("idle");
+  const [syncError, setSyncError] = useState("");
+  const syncVersionRef = useRef(0);
 
   const initializedUserIdRef = useRef("");
   const previousUserIdRef = useRef(userId);
@@ -51,6 +54,9 @@ export function useConversations() {
     const initializeConversations = async () => {
       setIsInitialized(false);
       setCanSync(false);
+      syncVersionRef.current += 1;
+      setSyncStatus("idle");
+      setSyncError("");
 
       const restoreLocalData = () => {
         const localConversations = loadConversations(userId);
@@ -116,6 +122,12 @@ export function useConversations() {
 
         if (!cancelled) {
           restoreLocalData();
+          setSyncStatus("error");
+          setSyncError(
+            error instanceof Error
+              ? error.message
+              : "Could not load cloud conversations. Please try again."
+          );
         }
       } finally {
         if (!cancelled) {
@@ -135,14 +147,30 @@ export function useConversations() {
   useEffect(() => {
     if (!userId || initializedUserIdRef.current !== userId || initializedUserId !== userId || !isInitialized || !canSync) return;
 
+    const version = ++syncVersionRef.current;
+    const snapshot = { conversations, folders, tags };
+
     const timeoutId = window.setTimeout(() => {
-      void syncConversationData({
-        conversations,
-        folders,
-        tags,
-      }).catch((error) => {
-        console.error("Failed to sync conversation data:", error);
-      });
+      setSyncStatus("syncing");
+      setSyncError("");
+
+      void syncConversationData(snapshot)
+        .then(() => {
+          if (syncVersionRef.current !== version) return;
+          setSyncStatus("synced");
+          setSyncError("");
+        })
+        .catch((error) => {
+          if (syncVersionRef.current !== version) return;
+
+          console.error("Failed to sync conversation data:", error);
+          setSyncStatus("error");
+          setSyncError(
+            error instanceof Error
+              ? error.message
+              : "Could not sync conversation data. Please try again."
+          );
+        });
     }, 1000);
 
     return () => window.clearTimeout(timeoutId);
@@ -173,6 +201,60 @@ export function useConversations() {
     if (!userId || initializedUserIdRef.current !== userId || initializedUserId !== userId || !activeConversationId) return;
     saveActiveChatId(userId, activeConversationId);
   }, [userId, initializedUserId, activeConversationId]);
+  const retrySync = async () => {
+    if (!userId || initializedUserIdRef.current !== userId || initializedUserId !== userId || !isInitialized) return;
+
+    const version = ++syncVersionRef.current;
+    const snapshot = { conversations, folders, tags };
+
+    setSyncStatus("syncing");
+    setSyncError("");
+
+    try {
+      if (!canSync) {
+        const remoteData = await getConversationData();
+
+        if (syncVersionRef.current !== version) return;
+
+        const hasRemoteData =
+          remoteData.conversations.length > 0 ||
+          remoteData.folders.length > 0 ||
+          remoteData.tags.length > 0;
+
+        if (hasRemoteData) {
+          setConversations(
+            remoteData.conversations.length > 0
+              ? remoteData.conversations
+              : [createConversation()]
+          );
+          setFolders(remoteData.folders);
+          setTags(remoteData.tags);
+        }
+
+        setCanSync(true);
+        setSyncStatus("idle");
+        setSyncError("");
+        return;
+      }
+
+      await syncConversationData(snapshot);
+
+      if (syncVersionRef.current !== version) return;
+
+      setSyncStatus("synced");
+      setSyncError("");
+    } catch (error) {
+      if (syncVersionRef.current !== version) return;
+
+      setSyncStatus("error");
+      setSyncError(
+        error instanceof Error
+          ? error.message
+          : "Could not sync conversation data. Please try again."
+      );
+    }
+  };
+
   const activeConversation =
     conversations.find(
       (conversation) => conversation.id === activeConversationId
@@ -447,6 +529,9 @@ export function useConversations() {
     folders,
     tags,
     isInitialized,
+    syncStatus,
+    syncError,
+    retrySync,
     activeConversation,
     createTag,
     renameTag,

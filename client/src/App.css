@@ -1436,3 +1436,76 @@ button {
   color: white;
   cursor: pointer;
 }
+
+/* Conversation sync status */
+.sync-status {
+  margin: 14px 0 18px;
+  padding: 11px 12px;
+  border: 1px solid #292936;
+  border-radius: 9px;
+  background: #181822;
+  font-size: 12px;
+}
+
+.sync-status-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #c4c4d0;
+}
+
+.sync-status-indicator {
+  width: 8px;
+  height: 8px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: #77778a;
+}
+
+.sync-status.syncing .sync-status-indicator {
+  background: #60a5fa;
+  animation: sync-pulse 1.2s infinite;
+}
+
+.sync-status.synced .sync-status-indicator {
+  background: #4ade80;
+}
+
+.sync-status.error {
+  border-color: #713b45;
+}
+
+.sync-status.error .sync-status-indicator {
+  background: #f87171;
+}
+
+.sync-retry-button {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-left: auto;
+  padding: 4px 7px;
+  border: 1px solid #5145a8;
+  border-radius: 6px;
+  background: #282343;
+  color: #c4b5fd;
+  font-size: 11px;
+}
+
+.sync-retry-button:hover {
+  background: #39305f;
+}
+
+.sync-error-message {
+  margin-top: 8px;
+  color: #fca5a5;
+  font-size: 11px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+@keyframes sync-pulse {
+  50% {
+    opacity: 0.35;
+  }
+}
