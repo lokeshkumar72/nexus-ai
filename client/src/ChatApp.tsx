@@ -3,7 +3,7 @@ import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { lazy, Suspense } from "react";
 const CodeBlock = lazy(() => import("./components/CodeBlock"));
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Bot,
   Send,
@@ -72,7 +72,7 @@ function ChatApp() {
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
-  const messages = activeConversation?.messages ?? [];
+  const messages = useMemo(() => activeConversation?.messages ?? [], [activeConversation?.messages]);
   const filteredConversations = conversations
     .filter((conversation) => Boolean(conversation.archived) === showArchived)
     .filter((conversation) =>

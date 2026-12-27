@@ -10,6 +10,7 @@ export interface ConversationData {
   conversations: Conversation[];
   folders: ConversationFolder[];
   tags: ConversationTag[];
+  syncVersion: number;
 }
 
 interface ApiResponse<T> {
@@ -77,7 +78,7 @@ async function authenticatedFetch(
 }
 
 export async function getConversationData(): Promise<ConversationData> {
-  const response = await authenticatedFetch(`${API_URL}/conversations`);
+  const response = await authenticatedFetch(`${API_URL}/conversations`, { cache: "no-store" });
 
   const result: ApiResponse<ConversationData> = await response.json();
 
@@ -114,24 +115,44 @@ async function fetchWithRetry(
   throw new Error("Conversation sync failed after multiple attempts.");
 }
 
+export class ConversationSyncConflictError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "ConversationSyncConflictError";
+  }
+}
+
 let syncQueue: Promise<void> = Promise.resolve();
 
 export function syncConversationData(
-  data: ConversationData
+  data: Omit<ConversationData, "syncVersion">,
+  expectedSyncVersion: number,
+  onVersionUpdated: (version: number) => void
 ): Promise<void> {
-  const payload = JSON.stringify(data);
-
   const syncOperation = syncQueue.then(async () => {
+    const payload = JSON.stringify({
+      ...data,
+      syncVersion: expectedSyncVersion,
+    });
+
     const response = await fetchWithRetry(`${API_URL}/conversations`, {
       method: "PUT",
       body: payload,
     });
 
-    const result: ApiResponse<null> = await response.json();
+    const result: ApiResponse<{ syncVersion: number }> = await response.json();
 
-    if (!response.ok || !result.success) {
+    if (response.status === 409) {
+      throw new ConversationSyncConflictError(
+        result.message || "Conversation data changed on another device. Reload before syncing."
+      );
+    }
+
+    if (!response.ok || !result.success || !result.data) {
       throw new Error(result.message || "Failed to save conversation history.");
     }
+
+    onVersionUpdated(result.data.syncVersion);
   });
 
   syncQueue = syncOperation.catch(() => {});

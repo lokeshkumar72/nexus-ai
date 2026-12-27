@@ -1,4 +1,4 @@
-﻿import mongoose, { Schema, type Document } from "mongoose";
+import mongoose, { Schema, type Document } from "mongoose";
 
 export interface IUser extends Document {
   name: string;
@@ -6,6 +6,7 @@ export interface IUser extends Document {
   password: string;
   createdAt: Date;
   updatedAt: Date;
+  syncVersion: number;
 }
 
 const userSchema = new Schema<IUser>(
@@ -26,6 +27,11 @@ const userSchema = new Schema<IUser>(
       type: String,
       required: true,
       select: false,
+    },
+    syncVersion: {
+      type: Number,
+      default: 0,
+      min: 0,
     },
   },
   {

@@ -1,7 +1,9 @@
-﻿import type { Request, Response } from "express";
+import type { Request, Response } from "express";
+import mongoose from "mongoose";
 import Conversation from "../models/Conversation";
 import ConversationFolder from "../models/ConversationFolder";
 import ConversationTag from "../models/ConversationTag";
+import User from "../models/User";
 
 type SyncItem = Record<string, unknown> & { id: string };
 
@@ -44,15 +46,16 @@ export async function getConversationData(req: Request, res: Response) {
 
     const userId = req.userId;
 
-    const [conversations, folders, tags] = await Promise.all([
+    const [conversations, folders, tags, user] = await Promise.all([
       Conversation.find({ userId }).sort({ updatedAt: -1 }).lean(),
       ConversationFolder.find({ userId }).sort({ createdAt: 1 }).lean(),
       ConversationTag.find({ userId }).sort({ createdAt: 1 }).lean(),
+      User.findById(userId).select("syncVersion").lean(),
     ]);
 
     return res.status(200).json({
       success: true,
-      data: { conversations, folders, tags },
+      data: { conversations, folders, tags, syncVersion: user?.syncVersion ?? 0 },
     });
   } catch (error) {
     console.error("Failed to fetch conversation data:", error);
@@ -65,69 +68,122 @@ export async function getConversationData(req: Request, res: Response) {
 }
 
 export async function syncConversationData(req: Request, res: Response) {
+  if (!req.userId) {
+    return res.status(401).json({
+      success: false,
+      message: "Authentication required.",
+    });
+  }
+
+  const { conversations, folders, tags, syncVersion } = req.body;
+
+  if (
+    !Array.isArray(conversations) ||
+    !Array.isArray(folders) ||
+    !Array.isArray(tags) ||
+    !hasValidIds(conversations) ||
+    !hasValidIds(folders) ||
+    !hasValidIds(tags) ||
+    !Number.isInteger(syncVersion) ||
+    syncVersion < 0
+  ) {
+    return res.status(400).json({
+      success: false,
+      message: "Invalid conversation data or sync version.",
+    });
+  }
+
+  const userId = req.userId;
+  let session: mongoose.ClientSession | undefined;
+
   try {
-    if (!req.userId) {
-      return res.status(401).json({
-        success: false,
-        message: "Authentication required.",
-      });
-    }
+    session = await mongoose.startSession();
+    let newSyncVersion = 0;
 
-    const { conversations, folders, tags } = req.body;
+    await session.withTransaction(async () => {
+      const versionFilter =
+        syncVersion === 0
+          ? {
+              _id: userId,
+              $or: [
+                { syncVersion: 0 },
+                { syncVersion: { $exists: false } },
+              ],
+            }
+          : { _id: userId, syncVersion };
 
-    if (
-      !Array.isArray(conversations) ||
-      !Array.isArray(folders) ||
-      !Array.isArray(tags) ||
-      !hasValidIds(conversations) ||
-      !hasValidIds(folders) ||
-      !hasValidIds(tags)
-    ) {
-      return res.status(400).json({
-        success: false,
-        message: "Invalid conversation data.",
-      });
-    }
+      const updatedUser = await User.findOneAndUpdate(
+        versionFilter,
+        { $inc: { syncVersion: 1 } },
+        { new: true, session }
+      ).select("syncVersion");
 
-    const userId = req.userId;
+      if (!updatedUser) {
+        const conflictError = new Error("SYNC_VERSION_CONFLICT");
+        throw conflictError;
+      }
 
-    await Promise.all([
-      conversations.length > 0
-        ? Conversation.bulkWrite(prepareItems(conversations, userId))
-        : Promise.resolve(),
-      folders.length > 0
-        ? ConversationFolder.bulkWrite(prepareItems(folders, userId))
-        : Promise.resolve(),
-      tags.length > 0
-        ? ConversationTag.bulkWrite(prepareItems(tags, userId))
-        : Promise.resolve(),
-    ]);
+      newSyncVersion = updatedUser.syncVersion;
 
-    await Promise.all([
-      Conversation.deleteMany({
-        userId,
-        id: { $nin: conversations.map((item) => item.id) },
-      }),
-      ConversationFolder.deleteMany({
-        userId,
-        id: { $nin: folders.map((item) => item.id) },
-      }),
-      ConversationTag.deleteMany({
-        userId,
-        id: { $nin: tags.map((item) => item.id) },
-      }),
-    ]);
+      if (conversations.length > 0) {
+        await Conversation.bulkWrite(
+          prepareItems(conversations, userId),
+          { session }
+        );
+      }
+
+      if (folders.length > 0) {
+        await ConversationFolder.bulkWrite(
+          prepareItems(folders, userId),
+          { session }
+        );
+      }
+
+      if (tags.length > 0) {
+        await ConversationTag.bulkWrite(
+          prepareItems(tags, userId),
+          { session }
+        );
+      }
+
+      await Conversation.deleteMany(
+        { userId, id: { $nin: conversations.map((item) => item.id) } },
+        { session }
+      );
+
+      await ConversationFolder.deleteMany(
+        { userId, id: { $nin: folders.map((item) => item.id) } },
+        { session }
+      );
+
+      await ConversationTag.deleteMany(
+        { userId, id: { $nin: tags.map((item) => item.id) } },
+        { session }
+      );
+    });
 
     return res.status(200).json({
       success: true,
       message: "Conversation data synchronized successfully.",
+      data: { syncVersion: newSyncVersion },
     });
   } catch (error) {
+    if (error instanceof Error && error.message === "SYNC_VERSION_CONFLICT") {
+      return res.status(409).json({
+        success: false,
+        message: "Conversation data changed on another device. Reload before syncing.",
+      });
+    }
+
     console.error("Failed to synchronize conversation data:", error);
 
     return res.status(500).json({
       success: false,
       message: "Failed to save conversation data.",
     });
+  } finally {
+    if (session) {
+      await session.endSession();
+    }
   }
 }

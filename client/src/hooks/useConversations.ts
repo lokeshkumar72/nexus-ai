@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import type { Conversation, ConversationFolder, ConversationTag, Message } from "../types/chat";
 import { createConversation, generateChatTitle } from "../utils/chat";
 import { loadConversations, saveConversations, loadActiveChatId, saveActiveChatId, loadFolders, saveFolders, loadTags, saveTags } from "../utils/storage";
-import { getConversationData, syncConversationData } from "../services/conversation.service";
+import { ConversationSyncConflictError, getConversationData, syncConversationData } from "../services/conversation.service";
 import { useAuth } from "../context/AuthContext";
 
 export function useConversations() {
@@ -27,6 +27,8 @@ export function useConversations() {
   const [initializedUserId, setInitializedUserId] = useState("");
   const [syncStatus, setSyncStatus] = useState<"idle" | "syncing" | "synced" | "error">("idle");
   const [syncError, setSyncError] = useState("");
+  const [syncConflict, setSyncConflict] = useState(false);
+  const cloudSyncVersionRef = useRef(0);
   const syncVersionRef = useRef(0);
 
   const initializedUserIdRef = useRef("");
@@ -54,9 +56,11 @@ export function useConversations() {
     const initializeConversations = async () => {
       setIsInitialized(false);
       setCanSync(false);
+      cloudSyncVersionRef.current = 0;
       syncVersionRef.current += 1;
       setSyncStatus("idle");
       setSyncError("");
+      setSyncConflict(false);
 
       const restoreLocalData = () => {
         const localConversations = loadConversations(userId);
@@ -87,6 +91,7 @@ export function useConversations() {
         const remoteData = await getConversationData();
 
         if (cancelled) return;
+        cloudSyncVersionRef.current = remoteData.syncVersion;
 
         const hasRemoteData =
           remoteData.conversations.length > 0 ||
@@ -145,25 +150,31 @@ export function useConversations() {
   }, [userId]);
 
   useEffect(() => {
-    if (!userId || initializedUserIdRef.current !== userId || initializedUserId !== userId || !isInitialized || !canSync) return;
+    if (!userId || initializedUserIdRef.current !== userId || initializedUserId !== userId || !isInitialized || !canSync || syncConflict) return;
 
     const version = ++syncVersionRef.current;
     const snapshot = { conversations, folders, tags };
+    const expectedSyncVersion = cloudSyncVersionRef.current;
 
     const timeoutId = window.setTimeout(() => {
       setSyncStatus("syncing");
       setSyncError("");
+      setSyncConflict(false);
 
-      void syncConversationData(snapshot)
+      void syncConversationData(snapshot, expectedSyncVersion, (nextVersion) => {
+        cloudSyncVersionRef.current = nextVersion;
+      })
         .then(() => {
           if (syncVersionRef.current !== version) return;
           setSyncStatus("synced");
           setSyncError("");
+      setSyncConflict(false);
         })
         .catch((error) => {
           if (syncVersionRef.current !== version) return;
 
           console.error("Failed to sync conversation data:", error);
+          setSyncConflict((current) => current || error instanceof ConversationSyncConflictError);
           setSyncStatus("error");
           setSyncError(
             error instanceof Error
@@ -174,7 +185,7 @@ export function useConversations() {
     }, 1000);
 
     return () => window.clearTimeout(timeoutId);
-  }, [userId, initializedUserId, conversations, folders, tags, isInitialized, canSync]);
+  }, [userId, initializedUserId, conversations, folders, tags, isInitialized, canSync, syncConflict]);
 
   useEffect(() => {
     if (!userId || initializedUserIdRef.current !== userId || initializedUserId !== userId || !isInitialized) return;
@@ -206,15 +217,39 @@ export function useConversations() {
 
     const version = ++syncVersionRef.current;
     const snapshot = { conversations, folders, tags };
+    const expectedSyncVersion = cloudSyncVersionRef.current;
 
     setSyncStatus("syncing");
     setSyncError("");
 
     try {
+      if (syncConflict) {
+        const remoteData = await getConversationData();
+
+        if (syncVersionRef.current !== version) return;
+
+        cloudSyncVersionRef.current = remoteData.syncVersion;
+
+        setConversations(
+          remoteData.conversations.length > 0
+            ? remoteData.conversations
+            : [createConversation()]
+        );
+        setFolders(remoteData.folders);
+        setTags(remoteData.tags);
+        setActiveConversationId(remoteData.conversations[0]?.id ?? "");
+
+        setSyncConflict(false);
+        setSyncStatus("synced");
+        setSyncError("");
+        return;
+      }
+
       if (!canSync) {
         const remoteData = await getConversationData();
 
         if (syncVersionRef.current !== version) return;
+        cloudSyncVersionRef.current = remoteData.syncVersion;
 
         const hasRemoteData =
           remoteData.conversations.length > 0 ||
@@ -234,17 +269,22 @@ export function useConversations() {
         setCanSync(true);
         setSyncStatus("idle");
         setSyncError("");
+      setSyncConflict(false);
         return;
       }
 
-      await syncConversationData(snapshot);
+      await syncConversationData(snapshot, expectedSyncVersion, (nextVersion) => {
+        cloudSyncVersionRef.current = nextVersion;
+      });
 
       if (syncVersionRef.current !== version) return;
 
       setSyncStatus("synced");
       setSyncError("");
+      setSyncConflict(false);
     } catch (error) {
       if (syncVersionRef.current !== version) return;
+      setSyncConflict((current) => current || error instanceof ConversationSyncConflictError);
 
       setSyncStatus("error");
       setSyncError(
