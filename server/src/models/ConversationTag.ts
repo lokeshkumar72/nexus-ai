@@ -1,9 +1,10 @@
-﻿import mongoose, { Schema, type Document } from "mongoose";
+import mongoose, { Schema, type Document } from "mongoose";
 
 export interface IConversationTag extends Document {
   id: string;
   userId: mongoose.Types.ObjectId;
   name: string;
+  color: string;
   createdAt: number;
 }
 
@@ -16,6 +17,7 @@ const tagSchema = new Schema<IConversationTag>({
     index: true,
   },
   name: { type: String, required: true },
+  color: { type: String, default: "#8b5cf6" },
   createdAt: { type: Number, required: true },
 });
 
