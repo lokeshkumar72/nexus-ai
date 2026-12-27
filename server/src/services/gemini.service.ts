@@ -1,10 +1,15 @@
-const apiKey = process.env.GEMINI_API_KEY;
+﻿const apiKey = process.env.GEMINI_API_KEY;
 
 if (!apiKey) {
   throw new Error(
     "GEMINI_API_KEY is missing from server environment variables.",
   );
 }
+
+type ChatHistoryMessage = {
+  role: "user" | "assistant";
+  content: string;
+};
 
 const SYSTEM_INSTRUCTION = `
 You are Nexus AI, a personal AI assistant.
@@ -21,7 +26,26 @@ BEHAVIOR:
 - Explain technical concepts with practical examples.
 `;
 
-export async function generateGeminiResponse(message: string): Promise<string> {
+function buildConversationContents(
+  message: string,
+  history: ChatHistoryMessage[],
+) {
+  return [
+    ...history.map(({ role, content }) => ({
+      role: role === "assistant" ? ("model" as const) : ("user" as const),
+      parts: [{ text: content }],
+    })),
+    {
+      role: "user" as const,
+      parts: [{ text: message }],
+    },
+  ];
+}
+
+export async function generateGeminiResponse(
+  message: string,
+  history: ChatHistoryMessage[] = [],
+): Promise<string> {
   const normalizedMessage = message
     .trim()
     .toLowerCase()
@@ -38,7 +62,7 @@ export async function generateGeminiResponse(message: string): Promise<string> {
   ];
 
   if (creatorQuestions.includes(normalizedMessage)) {
-    return "I was designed and developed by Lokesh Kumar Singh, a Full Stack Developer. ??";
+    return "I was designed and developed by Lokesh Kumar Singh, a Full Stack Developer.";
   }
 
   const identityQuestions = [
@@ -50,7 +74,7 @@ export async function generateGeminiResponse(message: string): Promise<string> {
   ];
 
   if (identityQuestions.includes(normalizedMessage)) {
-    return "I'm Nexus AI, your personal AI assistant, powered by Google Gemini. I was designed and developed by Lokesh Kumar Singh, a Full Stack Developer. ??";
+    return "I'm Nexus AI, your personal AI assistant, powered by Google Gemini. I was designed and developed by Lokesh Kumar Singh, a Full Stack Developer.";
   }
 
   try {
@@ -72,7 +96,7 @@ export async function generateGeminiResponse(message: string): Promise<string> {
 
     const response = await ai.models.generateContent({
       model: "gemini-3.5-flash-lite",
-      contents: message,
+      contents: buildConversationContents(message, history),
       config: {
         systemInstruction: SYSTEM_INSTRUCTION,
       },
@@ -100,10 +124,9 @@ export async function generateGeminiResponse(message: string): Promise<string> {
   }
 }
 
-
-
 export async function* streamGeminiResponse(
-  message: string
+  message: string,
+  history: ChatHistoryMessage[] = [],
 ): AsyncGenerator<string> {
   try {
     const { GoogleGenAI } = await import("@google/genai");
@@ -124,7 +147,7 @@ export async function* streamGeminiResponse(
 
     const response = await ai.models.generateContentStream({
       model: "gemini-3.5-flash-lite",
-      contents: message,
+      contents: buildConversationContents(message, history),
       config: {
         systemInstruction: SYSTEM_INSTRUCTION,
       },

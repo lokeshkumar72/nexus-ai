@@ -1,4 +1,4 @@
-﻿import "./App.css";
+import "./App.css";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { lazy, Suspense } from "react";
@@ -26,6 +26,8 @@ import {
 import { useConversations } from "./hooks/useConversations";
 import type { Message } from "./types/chat";
 import { sendChatMessage, streamChatMessage } from "./services/chat.service";
+
+const getCurrentTimestamp = () => Date.now();
 
 function ChatApp() {
   const {
@@ -144,11 +146,12 @@ function ChatApp() {
     if (!trimmedInput || isTyping || !activeConversation) return;
 
     const conversationId = activeConversation.id;
+    const conversationHistory = activeConversation.messages.map(({ role, content }) => ({ role, content }));
 
     const userMessage: Message = {
-      id: Date.now(),
+      id: getCurrentTimestamp(),
       role: "user",
-      timestamp: Date.now(),
+      timestamp: getCurrentTimestamp(),
       content: trimmedInput,
     };
 
@@ -158,9 +161,9 @@ function ChatApp() {
     setIsTyping(true);
 
     const assistantMessage: Message = {
-      id: Date.now() + 1,
+      id: getCurrentTimestamp() + 1,
       role: "assistant",
-      timestamp: Date.now(),
+      timestamp: getCurrentTimestamp(),
       content: "",
     };
 
@@ -169,7 +172,7 @@ function ChatApp() {
     let streamedContent = "";
 
     try {
-      await streamChatMessage(trimmedInput, (chunk) => {
+      await streamChatMessage(trimmedInput, conversationHistory, (chunk) => {
         streamedContent += chunk;
 
         updateMessage(conversationId, assistantMessage.id, {
@@ -238,18 +241,19 @@ function ChatApp() {
     if (!previousUserMessage) return;
 
     const conversationId = activeConversation.id;
+    const conversationHistory = messages.slice(0, messages.findIndex((item) => item.id === previousUserMessage.id)).map(({ role, content }) => ({ role, content }));
     const originalMessage = messages[messageIndex];
 
     setIsTyping(true);
     setError("");
 
     try {
-      const aiResponse = await sendChatMessage(previousUserMessage.content);
+      const aiResponse = await sendChatMessage(previousUserMessage.content, conversationHistory);
 
       updateMessage(conversationId, messageId, {
         ...originalMessage,
         content: aiResponse,
-        timestamp: Date.now(),
+        timestamp: getCurrentTimestamp(),
       });
     } catch (error) {
       setError(
@@ -276,6 +280,7 @@ function ChatApp() {
     if (!activeConversation || !editedContent.trim() || isTyping) return;
 
     const conversationId = activeConversation.id;
+
     const messages = activeConversation.messages;
     const messageIndex = messages.findIndex(
       (item) => item.id === messageId
@@ -286,6 +291,9 @@ function ChatApp() {
     const message = messages[messageIndex];
     const nextMessage = messages[messageIndex + 1];
     const trimmedContent = editedContent.trim();
+    const conversationHistory = messages
+      .slice(0, messageIndex)
+      .map(({ role, content }) => ({ role, content }));
 
     setIsTyping(true);
     setError("");
@@ -293,18 +301,18 @@ function ChatApp() {
     updateMessage(conversationId, messageId, {
       ...message,
       content: trimmedContent,
-      timestamp: Date.now(),
+      timestamp: getCurrentTimestamp(),
     });
 
     handleCancelEdit();
 
     try {
-      const aiResponse = await sendChatMessage(trimmedContent);
+      const aiResponse = await sendChatMessage(trimmedContent, conversationHistory);
 
       const assistantMessage: Message = {
-        id: nextMessage?.role === "assistant" ? nextMessage.id : Date.now(),
+        id: nextMessage?.role === "assistant" ? nextMessage.id : getCurrentTimestamp(),
         role: "assistant",
-        timestamp: Date.now(),
+        timestamp: getCurrentTimestamp(),
         content: aiResponse,
         feedback: null,
       };
@@ -956,51 +964,3 @@ function ChatApp() {
 }
 
 export default ChatApp;
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
