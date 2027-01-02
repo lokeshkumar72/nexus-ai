@@ -18,9 +18,12 @@ export const generateAccessToken = (userId: string): string => {
   );
 };
 
-export const generateRefreshToken = (userId: string): string => {
+export const generateRefreshToken = (
+  userId: string,
+  rememberMe = true
+): string => {
   return jwt.sign(
-    { userId, type: "refresh" },
+    { userId, type: "refresh", rememberMe },
     getSecret("JWT_REFRESH_SECRET"),
     { expiresIn: "7d" }
   );

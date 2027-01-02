@@ -21,7 +21,7 @@ function App() {
   }
 
   return (
-    <div>
+    <div className="app-shell">
       <div className="auth-user-bar">
         <span>Welcome, {user.name}</span>
         <button onClick={logout}>Log Out</button>

@@ -7,6 +7,20 @@ import {
   verifyRefreshToken,
 } from "../utils/jwt";
 
+const setRefreshTokenCookie = (
+  res: Response,
+  token: string,
+  rememberMe: boolean
+) => {
+  res.cookie("refreshToken", token, {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === "production",
+    sameSite: "lax",
+    ...(rememberMe ? { maxAge: 7 * 24 * 60 * 60 * 1000 } : {}),
+    path: "/api/auth",
+  });
+};
+
 export async function register(req: Request, res: Response) {
   try {
     const { name, email, password } = req.body;
@@ -53,13 +67,7 @@ export async function register(req: Request, res: Response) {
 
     const accessToken = generateAccessToken(user._id.toString());
     const refreshToken = generateRefreshToken(user._id.toString());
-    res.cookie("refreshToken", refreshToken, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
-      sameSite: "lax",
-      maxAge: 7 * 24 * 60 * 60 * 1000,
-      path: "/api/auth",
-    });
+    setRefreshTokenCookie(res, refreshToken, true);
     return res.status(201).json({
       success: true,
       message: "Account created successfully.",
@@ -84,11 +92,12 @@ export async function register(req: Request, res: Response) {
 
 export async function login(req: Request, res: Response) {
   try {
-    const { email, password } = req.body;
+    const { email, password, rememberMe } = req.body;
 
     if (
       typeof email !== "string" ||
       typeof password !== "string" ||
+      (rememberMe !== undefined && typeof rememberMe !== "boolean") ||
       !email.trim() ||
       !password
     ) {
@@ -121,14 +130,9 @@ export async function login(req: Request, res: Response) {
     }
 
     const accessToken = generateAccessToken(user._id.toString());
-    const refreshToken = generateRefreshToken(user._id.toString());
-    res.cookie("refreshToken", refreshToken, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
-      sameSite: "lax",
-      maxAge: 7 * 24 * 60 * 60 * 1000,
-      path: "/api/auth",
-    });
+    const shouldRemember = rememberMe === true;
+    const refreshToken = generateRefreshToken(user._id.toString(), shouldRemember);
+    setRefreshTokenCookie(res, refreshToken, shouldRemember);
     return res.status(200).json({
       success: true,
       message: "Login successful.",
@@ -173,14 +177,9 @@ export async function refresh(req: Request, res: Response) {
     }
 
     const accessToken = generateAccessToken(user._id.toString());
-    const refreshToken = generateRefreshToken(user._id.toString());
-    res.cookie("refreshToken", refreshToken, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
-      sameSite: "lax",
-      maxAge: 7 * 24 * 60 * 60 * 1000,
-      path: "/api/auth",
-    });
+    const rememberMe = payload.rememberMe !== false;
+    const refreshToken = generateRefreshToken(user._id.toString(), rememberMe);
+    setRefreshTokenCookie(res, refreshToken, rememberMe);
     return res.status(200).json({
       success: true,
       message: "Session restored successfully.",

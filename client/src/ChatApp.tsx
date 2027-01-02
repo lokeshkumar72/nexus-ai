@@ -9,7 +9,7 @@ import {
   Send,
   Plus,
   Menu,
-  Sparkles,
+  X,
   User,
   MessageSquare,
   Pencil,
@@ -26,8 +26,24 @@ import {
 import { useConversations } from "./hooks/useConversations";
 import type { Message } from "./types/chat";
 import { sendChatMessage, streamChatMessage } from "./services/chat.service";
+import type { AIProvider } from "./services/chat.service";
+import NexusLogo from "./components/NexusLogo";
 
 const getCurrentTimestamp = () => Date.now();
+
+function getChatErrorMessage(error: unknown, provider: AIProvider): string {
+  const message =
+    error instanceof Error ? error.message : "Something went wrong. Please try again.";
+
+  if (
+    provider === "openai" &&
+    /credit_balance_exhausted|insufficient_quota|no credits remaining/i.test(message)
+  ) {
+    return "OpenAI GPT is temporarily unavailable because your API credits are exhausted. Please check your OpenAI API billing and try again.";
+  }
+
+  return message;
+}
 
 function ChatApp() {
   const {
@@ -61,6 +77,7 @@ function ChatApp() {
   } = useConversations();
 
   const [input, setInput] = useState("");
+  const [provider, setProvider] = useState<AIProvider>("gemini");
   const [isTyping, setIsTyping] = useState(false);
   const [error, setError] = useState("");
   const [chatSearch, setChatSearch] = useState("");
@@ -69,6 +86,7 @@ function ChatApp() {
   const [activeTagId, setActiveTagId] = useState<string | null>(null);
   const [editingMessageId, setEditingMessageId] = useState<number | null>(null);
   const [editedContent, setEditedContent] = useState("");
+  const [isSidebarOpen, setIsSidebarOpen] = useState(false);
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
@@ -149,7 +167,9 @@ function ChatApp() {
     if (!trimmedInput || isTyping || !activeConversation) return;
 
     const conversationId = activeConversation.id;
-    const conversationHistory = activeConversation.messages.map(({ role, content }) => ({ role, content }));
+    const conversationHistory = activeConversation.messages
+      .filter(({ content }) => content.trim().length > 0)
+      .map(({ role, content }) => ({ role, content }));
 
     const userMessage: Message = {
       id: getCurrentTimestamp(),
@@ -182,17 +202,13 @@ function ChatApp() {
           ...assistantMessage,
           content: streamedContent,
         });
-      });
+      }, provider);
     } catch (error) {
-      console.error("Gemini streaming API error:", error);
+      console.error(`${provider} streaming API error:`, error);
 
       deleteMessage(conversationId, assistantMessage.id);
 
-      setError(
-        error instanceof Error
-          ? error.message
-          : "Something went wrong. Please try again."
-      );
+      setError(getChatErrorMessage(error, provider));
     } finally {
       setIsTyping(false);
     }
@@ -244,14 +260,17 @@ function ChatApp() {
     if (!previousUserMessage) return;
 
     const conversationId = activeConversation.id;
-    const conversationHistory = messages.slice(0, messages.findIndex((item) => item.id === previousUserMessage.id)).map(({ role, content }) => ({ role, content }));
+    const conversationHistory = messages
+      .slice(0, messages.findIndex((item) => item.id === previousUserMessage.id))
+      .filter(({ content }) => content.trim().length > 0)
+      .map(({ role, content }) => ({ role, content }));
     const originalMessage = messages[messageIndex];
 
     setIsTyping(true);
     setError("");
 
     try {
-      const aiResponse = await sendChatMessage(previousUserMessage.content, conversationHistory);
+      const aiResponse = await sendChatMessage(previousUserMessage.content, conversationHistory, provider);
 
       updateMessage(conversationId, messageId, {
         ...originalMessage,
@@ -259,11 +278,7 @@ function ChatApp() {
         timestamp: getCurrentTimestamp(),
       });
     } catch (error) {
-      setError(
-        error instanceof Error
-          ? error.message
-          : "Unable to regenerate response. Please try again."
-      );
+      setError(getChatErrorMessage(error, provider));
     } finally {
       setIsTyping(false);
     }
@@ -296,6 +311,7 @@ function ChatApp() {
     const trimmedContent = editedContent.trim();
     const conversationHistory = messages
       .slice(0, messageIndex)
+      .filter(({ content }) => content.trim().length > 0)
       .map(({ role, content }) => ({ role, content }));
 
     setIsTyping(true);
@@ -310,7 +326,7 @@ function ChatApp() {
     handleCancelEdit();
 
     try {
-      const aiResponse = await sendChatMessage(trimmedContent, conversationHistory);
+      const aiResponse = await sendChatMessage(trimmedContent, conversationHistory, provider);
 
       const assistantMessage: Message = {
         id: nextMessage?.role === "assistant" ? nextMessage.id : getCurrentTimestamp(),
@@ -327,11 +343,7 @@ function ChatApp() {
       }
     } catch (error) {
       console.error("Edit regeneration error:", error);
-      setError(
-        error instanceof Error
-          ? error.message
-          : "Unable to regenerate response. Please try again."
-      );
+      setError(getChatErrorMessage(error, provider));
     } finally {
       setIsTyping(false);
     }
@@ -373,6 +385,7 @@ function ChatApp() {
     createNewChat();
     setInput("");
     setError("");
+    setIsSidebarOpen(false);
   };
 
   const handleRename = (id: string, currentTitle: string) => {
@@ -448,12 +461,31 @@ function ChatApp() {
 
   return (
     <div className="chat-app">
-      <aside className="sidebar">
+      {isSidebarOpen && (
+        <button
+          type="button"
+          className="sidebar-overlay"
+          aria-label="Close sidebar"
+          onClick={() => setIsSidebarOpen(false)}
+        />
+      )}
+      <aside className={`sidebar ${isSidebarOpen ? "sidebar-open" : ""}`}>
         <div className="brand">
           <div className="brand-icon">
-            <Bot size={25} />
+            <NexusLogo />
           </div>
-          <h2>Nexus AI</h2>
+          <h2 className="brand-wordmark" aria-label="Nexus AI">
+            <span>Nexus</span>
+            <strong>AI</strong>
+          </h2>
+          <button
+            type="button"
+            className="sidebar-close"
+            aria-label="Close sidebar"
+            onClick={() => setIsSidebarOpen(false)}
+          >
+            <X size={20} />
+          </button>
         </div>
 
         <button className="new-chat" onClick={handleNewChat}>
@@ -636,6 +668,7 @@ function ChatApp() {
                 selectChat(conversation.id);
                 setInput("");
                 setError("");
+                setIsSidebarOpen(false);
               }}
             >
               <MessageSquare size={16} />
@@ -786,15 +819,38 @@ function ChatApp() {
 
       <main className="main-content">
         <header className="topbar">
-          <button className="menu-button" aria-label="Menu">
+          <button
+            className="menu-button"
+            aria-label="Toggle sidebar"
+            aria-expanded={isSidebarOpen}
+            onClick={() => setIsSidebarOpen((open) => !open)}
+          >
             <Menu size={21} />
           </button>
 
-          <span>Nexus AI Assistant</span>
+          <div className="topbar-brand">
+            <div className="topbar-logo">
+              <NexusLogo />
+            </div>
+            <span className="topbar-wordmark">
+              <span>Nexus</span>
+              <strong>AI</strong>
+              <small>Assistant</small>
+            </span>
+          </div>
 
           <div className="online-status">
             <span className="status-dot" />
-            Gemini AI
+            <select
+              className="provider-select"
+              value={provider}
+              onChange={(event) => setProvider(event.target.value as AIProvider)}
+              disabled={isTyping}
+              aria-label="Select AI provider"
+            >
+              <option value="gemini">Gemini AI</option>
+              <option value="openai">OpenAI GPT</option>
+            </select>
           </div>
         </header>
 
@@ -802,7 +858,7 @@ function ChatApp() {
           {messages.length === 0 ? (
             <div className="welcome">
               <div className="welcome-icon">
-                <Sparkles size={30} />
+                <NexusLogo />
               </div>
 
               <h1>Welcome to Nexus AI</h1>
@@ -986,7 +1042,7 @@ function ChatApp() {
           </form>
 
           <p className="disclaimer">
-            Nexus AI is powered by Google Gemini.
+            {`Nexus AI is powered by ${provider === "gemini" ? "Google Gemini" : "OpenAI GPT"}.`}
           </p>
         </footer>
       </main>
@@ -995,3 +1051,8 @@ function ChatApp() {
 }
 
 export default ChatApp;
+
+
+
+
+

@@ -20,7 +20,7 @@ const API_URL =
 
 async function authenticate(
   endpoint: "register" | "login",
-  credentials: Record<string, string>
+  credentials: Record<string, string | boolean>
 ): Promise<AuthUser> {
   const response = await fetch(`${API_URL}/auth/${endpoint}`, {
     method: "POST",
@@ -52,9 +52,10 @@ export function register(
 
 export function login(
   email: string,
-  password: string
+  password: string,
+  rememberMe: boolean
 ): Promise<AuthUser> {
-  return authenticate("login", { email, password });
+  return authenticate("login", { email, password, rememberMe });
 }
 
 export async function refreshSession(): Promise<AuthUser> {

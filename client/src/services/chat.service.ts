@@ -24,13 +24,22 @@ function getAuthHeaders(): HeadersInit {
   };
 }
 
-export type ChatHistoryMessage = { role: "user" | "assistant"; content: string };
+export type ChatHistoryMessage = {
+  role: "user" | "assistant";
+  content: string;
+};
 
-export async function sendChatMessage(message: string, history: ChatHistoryMessage[] = []): Promise<string> {
+export type AIProvider = "gemini" | "openai";
+
+export async function sendChatMessage(
+  message: string,
+  history: ChatHistoryMessage[] = [],
+  provider: AIProvider = "gemini",
+): Promise<string> {
   const response = await fetch(`${API_URL}/chat`, {
     method: "POST",
     headers: getAuthHeaders(),
-    body: JSON.stringify({ message, history }),
+    body: JSON.stringify({ message, history, provider }),
   });
 
   const result: ChatApiResponse = await response.json();
@@ -44,13 +53,14 @@ export async function sendChatMessage(message: string, history: ChatHistoryMessa
 
 export async function streamChatMessage(
   message: string,
-    history: ChatHistoryMessage[],
-  onChunk: (chunk: string) => void
+  history: ChatHistoryMessage[],
+  onChunk: (chunk: string) => void,
+  provider: AIProvider = "gemini",
 ): Promise<void> {
   const response = await fetch(`${API_URL}/chat/stream`, {
     method: "POST",
     headers: getAuthHeaders(),
-    body: JSON.stringify({ message, history }),
+    body: JSON.stringify({ message, history, provider }),
   });
 
   if (!response.ok || !response.body) {

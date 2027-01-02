@@ -13,7 +13,7 @@ interface AuthContextType {
   user: AuthUser | null;
   isAuthenticated: boolean;
   isLoading: boolean;
-  login: (email: string, password: string) => Promise<void>;
+  login: (email: string, password: string, rememberMe?: boolean) => Promise<void>;
   register: (name: string, email: string, password: string) => Promise<void>;
   logout: () => Promise<void>;
 }
@@ -54,8 +54,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
-  const login = async (email: string, password: string): Promise<void> => {
-    const authenticatedUser = await authService.login(email, password);
+  const login = async (
+    email: string,
+    password: string,
+    rememberMe = false
+  ): Promise<void> => {
+    const authenticatedUser = await authService.login(email, password, rememberMe);
     setUser(authenticatedUser);
   };
 

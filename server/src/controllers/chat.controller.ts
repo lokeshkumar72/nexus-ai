@@ -1,13 +1,31 @@
-﻿import type { Request, Response } from "express";
+import type { Request, Response } from "express";
 import {
   generateGeminiResponse,
   streamGeminiResponse,
 } from "../services/gemini.service";
+import {
+  generateOpenAIResponse,
+  streamOpenAIResponse,
+} from "../services/openai.service";
 
 type ChatHistoryMessage = {
   role: "user" | "assistant";
   content: string;
 };
+
+type AIProvider = "gemini" | "openai";
+
+function validateProvider(provider: unknown): AIProvider | null {
+  if (provider === undefined) {
+    return "gemini";
+  }
+
+  if (provider === "gemini" || provider === "openai") {
+    return provider;
+  }
+
+  return null;
+}
 
 function validateHistory(history: unknown): ChatHistoryMessage[] | null {
   if (history === undefined) {
@@ -40,14 +58,47 @@ function validateHistory(history: unknown): ChatHistoryMessage[] | null {
   return validHistory.slice(-20);
 }
 
+async function generateAIResponse(
+  provider: AIProvider,
+  message: string,
+  history: ChatHistoryMessage[],
+): Promise<string> {
+  if (provider === "openai") {
+    return generateOpenAIResponse(message, history);
+  }
+
+  return generateGeminiResponse(message, history);
+}
+
+function streamAIResponse(
+  provider: AIProvider,
+  message: string,
+  history: ChatHistoryMessage[],
+): AsyncGenerator<string> {
+  if (provider === "openai") {
+    return streamOpenAIResponse(message, history);
+  }
+
+  return streamGeminiResponse(message, history);
+}
+
 export async function sendMessage(req: Request, res: Response) {
   try {
-    const { message, history } = req.body ?? {};
+    const { message, history, provider: requestedProvider } = req.body ?? {};
 
     if (typeof message !== "string" || !message.trim()) {
       return res.status(400).json({
         success: false,
         message: "Please provide a valid message.",
+      });
+    }
+
+    const provider = validateProvider(requestedProvider);
+
+    if (!provider) {
+      return res.status(400).json({
+        success: false,
+        message: "Unsupported AI provider. Choose Gemini or OpenAI.",
       });
     }
 
@@ -60,7 +111,8 @@ export async function sendMessage(req: Request, res: Response) {
       });
     }
 
-    const response = await generateGeminiResponse(
+    const response = await generateAIResponse(
+      provider,
       message.trim(),
       conversationHistory,
     );
@@ -85,12 +137,21 @@ export async function sendMessage(req: Request, res: Response) {
 
 export async function streamMessage(req: Request, res: Response) {
   try {
-    const { message, history } = req.body ?? {};
+    const { message, history, provider: requestedProvider } = req.body ?? {};
 
     if (typeof message !== "string" || !message.trim()) {
       return res.status(400).json({
         success: false,
         message: "Please provide a valid message.",
+      });
+    }
+
+    const provider = validateProvider(requestedProvider);
+
+    if (!provider) {
+      return res.status(400).json({
+        success: false,
+        message: "Unsupported AI provider. Choose Gemini or OpenAI.",
       });
     }
 
@@ -109,7 +170,8 @@ export async function streamMessage(req: Request, res: Response) {
     res.setHeader("X-Accel-Buffering", "no");
     res.flushHeaders();
 
-    for await (const chunk of streamGeminiResponse(
+    for await (const chunk of streamAIResponse(
+      provider,
       message.trim(),
       conversationHistory,
     )) {
